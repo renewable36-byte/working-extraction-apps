@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pole Counter — LV Network</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #161a22;
+    --border: #2a3040;
+    --accent: #1a4fd6;
+    --accent-bright: #3b6ef8;
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --green: #22c55e;
+    --mono: 'Space Mono', monospace;
+    --display: 'Syne', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--display);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 20px;
+  }
+
+  header {
+    width: 100%;
+    max-width: 960px;
+    margin-bottom: 32px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  header h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.1; }
+  header h1 span { color: var(--accent-bright); }
+  header p { font-size: 11px; color: var(--muted); font-family: var(--mono); text-transform: uppercase; letter-spacing: 1px; }
+
+  .upload-zone {
+    width: 100%;
+    max-width: 960px;
+    border: 1.5px dashed var(--border);
+    border-radius: 12px;
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    background: var(--surface);
+    margin-bottom: 24px;
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--accent-bright); background: #1a2035; }
+  .upload-zone svg { margin-bottom: 12px; opacity: 0.5; }
+  .upload-zone p { color: var(--muted); font-size: 14px; font-family: var(--mono); }
+  .upload-zone p strong { color: var(--text); }
+  #file-input { display: none; }
+
+  .controls {
+    width: 100%;
+    max-width: 960px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr auto auto auto;
+    gap: 12px;
+    margin-bottom: 24px;
+    align-items: end;
+  }
+
+  .ctrl-group label {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .ctrl-group input[type=range] { width: 100%; accent-color: var(--accent-bright); }
+  .ctrl-group .val { font-size: 11px; font-family: var(--mono); color: var(--accent-bright); margin-top: 4px; }
+
+  button {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.15s;
+    white-space: nowrap;
+    height: 44px;
+  }
+  #run-btn { background: var(--accent); color: #fff; }
+  #run-btn:hover { background: var(--accent-bright); }
+  #run-btn:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+  #dl-btn { background: #163a20; color: #4ade80; display: none; }
+  #dl-btn:hover { background: #1e5530; }
+  #reset-btn { background: #2a3040; color: var(--muted); }
+  #reset-btn:hover { background: #333d52; color: var(--text); }
+
+  .stats-bar {
+    width: 100%;
+    max-width: 960px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 24px;
+    display: none;
+    gap: 32px;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .stat { display: flex; flex-direction: column; gap: 2px; }
+  .stat .num { font-size: 28px; font-weight: 800; color: var(--accent-bright); line-height: 1; font-family: var(--mono); }
+  .stat .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-family: var(--mono); }
+  .stat-divider { width: 1px; height: 40px; background: var(--border); }
+  .status-msg { font-size: 12px; font-family: var(--mono); color: var(--green); margin-left: auto; }
+
+  .canvas-wrap {
+    width: 100%;
+    max-width: 960px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    display: none;
+    position: relative;
+  }
+  .canvas-wrap canvas { width: 100%; height: auto; display: block; }
+  .canvas-label {
+    position: absolute;
+    top: 12px; left: 12px;
+    background: rgba(10,15,25,0.85);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    pointer-events: none;
+  }
+
+  .tip { margin-top: 16px; font-size: 11px; font-family: var(--mono); color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Pole <span>Counter</span></h1>
+    <p style="margin-top:4px">LV Network — Blob Detection Engine</p>
+  </div>
+  <p>Tema Region · North District</p>
+</header>
+
+<div class="upload-zone" id="drop-zone">
+  <svg width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+  </svg>
+  <p><strong>Click to upload</strong> or drag & drop your map image</p>
+  <p style="margin-top:6px; font-size:12px;">JPG · PNG supported</p>
+  <input type="file" id="file-input" accept="image/*">
+</div>
+
+<div class="controls">
+  <div class="ctrl-group">
+    <label>Dark threshold (0–255)</label>
+    <input type="range" id="threshold" min="10" max="180" value="60">
+    <div class="val" id="threshold-val">60</div>
+  </div>
+  <div class="ctrl-group">
+    <label>Min dot radius (px)</label>
+    <input type="range" id="minR" min="2" max="30" value="7">
+    <div class="val" id="minR-val">7</div>
+  </div>
+  <div class="ctrl-group">
+    <label>Max dot radius (px)</label>
+    <input type="range" id="maxR" min="10" max="80" value="28">
+    <div class="val" id="maxR-val">28</div>
+  </div>
+  <div class="ctrl-group">
+    <label>Merge sensitivity</label>
+    <input type="range" id="mergeT" min="10" max="90" value="57">
+    <div class="val" id="mergeT-val">57%</div>
+  </div>
+  <button id="run-btn" disabled>Detect Poles</button>
+  <button id="reset-btn">↺ Reset</button>
+  <button id="dl-btn">⬇ Save Image</button>
+</div>
+
+<div class="stats-bar" id="stats-bar">
+  <div class="stat">
+    <div class="num" id="count-num">0</div>
+    <div class="lbl">Poles detected</div>
+  </div>
+  <div class="stat-divider"></div>
+  <div class="stat">
+    <div class="num" id="avg-r">—</div>
+    <div class="lbl">Avg radius (px)</div>
+  </div>
+  <div class="stat-divider"></div>
+  <div class="stat">
+    <div class="num" id="img-size">—</div>
+    <div class="lbl">Image resolution</div>
+  </div>
+  <div class="status-msg" id="status-msg"></div>
+</div>
+
+<div class="canvas-wrap" id="canvas-wrap">
+  <div class="canvas-label">Annotated output — deep blue markers</div>
+  <canvas id="out-canvas"></canvas>
+</div>
+
+<p class="tip">Tip: if a pole is still missed, try raising the <strong style="color:var(--accent-bright)">Dark threshold</strong> slightly, then click Detect Poles again.</p>
+
+<script>
+const dropZone   = document.getElementById('drop-zone');
+const fileInput  = document.getElementById('file-input');
+const runBtn     = document.getElementById('run-btn');
+const dlBtn      = document.getElementById('dl-btn');
+const canvas     = document.getElementById('out-canvas');
+const ctx        = canvas.getContext('2d');
+const statsBar   = document.getElementById('stats-bar');
+const canvasWrap = document.getElementById('canvas-wrap');
+
+['threshold','minR','maxR'].forEach(k => {
+  document.getElementById(k).addEventListener('input', () => {
+    document.getElementById(k + '-val').textContent = document.getElementById(k).value;
+  });
+});
+document.getElementById('mergeT').addEventListener('input', () => {
+  document.getElementById('mergeT-val').textContent = document.getElementById('mergeT').value + '%';
+});
+
+const DEFAULTS = { threshold: 60, minR: 7, maxR: 28, mergeT: 57 };
+
+document.getElementById('reset-btn').addEventListener('click', () => {
+  Object.entries(DEFAULTS).forEach(([k, v]) => {
+    document.getElementById(k).value = v;
+    document.getElementById(k + '-val').textContent = (k === 'mergeT') ? v + '%' : v;
+  });
+});
+
+let loadedImage = null;
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file) loadImage(file);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadImage(fileInput.files[0]); });
+
+function loadImage(file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    loadedImage = img;
+    runBtn.disabled = false;
+    dropZone.querySelector('p').innerHTML = `<strong>${file.name}</strong> loaded — click Detect Poles`;
+    document.getElementById('img-size').textContent = `${img.width}×${img.height}`;
+  };
+  img.src = url;
+}
+
+runBtn.addEventListener('click', () => { if (loadedImage) detect(loadedImage); });
+
+dlBtn.addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.download = 'poles_annotated.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+});
+
+function detect(img) {
+  const threshold = parseInt(document.getElementById('threshold').value);
+  const minR      = parseInt(document.getElementById('minR').value);
+  const maxR      = parseInt(document.getElementById('maxR').value);
+  const MERGE_T   = parseInt(document.getElementById('mergeT').value) / 100;
+  const CIRC_MIN  = 0.35;
+
+  const W = img.width, H = img.height;
+
+  const off = document.createElement('canvas');
+  off.width = W; off.height = H;
+  const offCtx = off.getContext('2d');
+  offCtx.drawImage(img, 0, 0);
+  const data = offCtx.getImageData(0, 0, W, H).data;
+
+  // Binary dark mask
+  const mask = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    const gray = 0.299 * data[i*4] + 0.587 * data[i*4+1] + 0.114 * data[i*4+2];
+    mask[i] = gray < threshold ? 1 : 0;
+  }
+
+  // BFS connected components
+  const labels = new Int32Array(W * H).fill(-1);
+  let labelId = 0;
+  const blobs = [];
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const idx = y * W + x;
+      if (!mask[idx] || labels[idx] !== -1) continue;
+
+      const queue = [idx];
+      labels[idx] = labelId;
+      const pixels = [];
+      let head = 0;
+
+      while (head < queue.length) {
+        const cur = queue[head++];
+        pixels.push(cur);
+        const cx = cur % W, cy = (cur / W) | 0;
+        const ns = [
+          cy > 0     ? cur - W : -1,
+          cy < H-1   ? cur + W : -1,
+          cx > 0     ? cur - 1 : -1,
+          cx < W-1   ? cur + 1 : -1,
+        ];
+        for (const n of ns) {
+          if (n >= 0 && mask[n] && labels[n] === -1) {
+            labels[n] = labelId;
+            queue.push(n);
+          }
+        }
+      }
+
+      let minX = W, minY = H, maxX = 0, maxY = 0, sumX = 0, sumY = 0;
+      for (const p of pixels) {
+        const px = p % W, py = (p / W) | 0;
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+        sumX += px; sumY += py;
+      }
+
+      const r = Math.max(maxX - minX, maxY - minY) / 2;
+      const circularity = pixels.length / (Math.PI * r * r + 0.001);
+
+      if (r >= minR && r <= maxR && circularity > CIRC_MIN) {
+        blobs.push({ cx: sumX / pixels.length, cy: sumY / pixels.length, r });
+      }
+      labelId++;
+    }
+  }
+
+  // Merge overlapping blobs
+  const used = new Array(blobs.length).fill(false);
+  const merged = [];
+  for (let i = 0; i < blobs.length; i++) {
+    if (used[i]) continue;
+    let gx = blobs[i].cx, gy = blobs[i].cy, gr = blobs[i].r, cnt = 1;
+    for (let j = i + 1; j < blobs.length; j++) {
+      if (used[j]) continue;
+      const dx = blobs[i].cx - blobs[j].cx, dy = blobs[i].cy - blobs[j].cy;
+      if (Math.sqrt(dx*dx + dy*dy) < (blobs[i].r + blobs[j].r) * MERGE_T) {
+        gx += blobs[j].cx; gy += blobs[j].cy;
+        gr = Math.max(gr, blobs[j].r);
+        used[j] = true; cnt++;
+      }
+    }
+    merged.push({ cx: gx / cnt, cy: gy / cnt, r: gr });
+  }
+
+  // Render annotated image
+  canvas.width = W; canvas.height = H;
+  ctx.drawImage(img, 0, 0);
+
+  const lw = Math.max(2, W / 500);
+  merged.forEach((b, i) => {
+    const pad = b.r * 1.55;
+
+    ctx.beginPath();
+    ctx.arc(b.cx, b.cy, pad, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(26, 79, 214, 0.20)';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(b.cx, b.cy, pad, 0, Math.PI * 2);
+    ctx.strokeStyle = '#1a4fd6';
+    ctx.lineWidth = lw;
+    ctx.stroke();
+
+    const fs = Math.max(10, Math.min(20, pad * 0.95));
+    ctx.font = `bold ${fs}px Space Mono, monospace`;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(i + 1, b.cx, b.cy);
+  });
+
+  const avgR = merged.length
+    ? Math.round(merged.reduce((s, b) => s + b.r, 0) / merged.length)
+    : 0;
+
+  document.getElementById('count-num').textContent = merged.length;
+  document.getElementById('avg-r').textContent = avgR;
+  document.getElementById('status-msg').textContent = `✓ ${merged.length} poles marked`;
+
+  statsBar.style.display = 'flex';
+  canvasWrap.style.display = 'block';
+  dlBtn.style.display = 'block';
+}
+</script>
+</body>
+</html>

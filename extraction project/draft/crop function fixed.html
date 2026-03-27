@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pole Counter — LV Network</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0f14;--surf:#161a22;--surf2:#1e2330;--bord:#2a3040;
+  --acc:#1a4fd6;--accb:#3b6ef8;--text:#e8eaf0;--mut:#6b7280;--grn:#22c55e;
+  --mono:'Space Mono',monospace;--disp:'Syne',sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--disp);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:22px 14px}
+header{width:100%;max-width:1140px;margin-bottom:16px;border-bottom:1px solid var(--bord);padding-bottom:14px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px}
+header h1{font-size:22px;font-weight:800;letter-spacing:-.5px}
+header h1 span{color:var(--accb)}
+header p{font-size:11px;color:var(--mut);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px}
+
+/* Upload */
+.upload-zone{width:100%;max-width:1140px;border:1.5px dashed var(--bord);border-radius:10px;padding:20px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;background:var(--surf);margin-bottom:12px}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accb);background:#1a2035}
+.upload-zone p{color:var(--mut);font-size:13px;font-family:var(--mono)}
+.upload-zone p strong{color:var(--text)}
+#file-input{display:none}
+
+/* PDF bar */
+#pdf-bar{display:none;width:100%;max-width:1140px;background:var(--surf);border:1px solid var(--bord);border-radius:8px;padding:9px 14px;margin-bottom:10px;align-items:center;gap:12px;flex-wrap:wrap}
+#pdf-bar label{font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+#pdf-bar input[type=number]{background:var(--surf2);border:1px solid var(--bord);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:13px;padding:3px 8px;width:62px}
+#pdf-bar span{font-family:var(--mono);font-size:11px;color:var(--mut)}
+
+/* ── TOP BAR: toolbar + controls ── */
+#top-bar{width:100%;max-width:1140px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tbtn{border:1.5px solid var(--bord);background:var(--surf);color:var(--mut);border-radius:7px;padding:6px 12px;font-family:var(--disp);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accb);color:var(--text)}
+.tbtn.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tbtn:disabled{opacity:.3;cursor:not-allowed}
+.tsep{width:1px;height:26px;background:var(--bord);margin:0 2px}
+#esz-wrap{display:none;align-items:center;gap:6px}
+#esz-wrap label{font-size:10px;color:var(--mut);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px}
+#esz{accent-color:var(--accb);width:80px}
+#esz-val{font-size:11px;font-family:var(--mono);color:var(--accb);min-width:28px}
+
+/* ── MAIN LAYOUT ── */
+#main-layout{width:100%;max-width:1140px;display:flex;gap:12px;margin-bottom:12px}
+
+/* ── BOARD (free-form drag canvas) ── */
+#board-outer{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+#board-label{font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+#board{position:relative;width:100%;height:580px;background:#090b0f;border:1px solid var(--bord);border-radius:10px;overflow:hidden}
+/* grid lines */
+#board::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none}
+
+/* tile on board */
+.tile{position:absolute;border:2px solid var(--bord);border-radius:6px;overflow:visible;user-select:none;cursor:grab}
+.tile:hover{border-color:#444d60}
+.tile.sel{border-color:var(--accb)!important;cursor:grab}
+.tile.cropping{cursor:crosshair!important}
+.tile canvas{display:block;border-radius:4px}
+/* tile header bar */
+.tile-hdr{height:24px;background:var(--surf2);border-radius:4px 4px 0 0;display:flex;align-items:center;justify-content:space-between;padding:0 6px;gap:4px;cursor:grab}
+.tile-name{font-size:10px;font-family:var(--mono);color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:120px}
+.tile-acts{display:flex;gap:2px;flex-shrink:0}
+.tile-act{border:none;background:none;color:var(--mut);cursor:pointer;font-size:11px;padding:1px 4px;border-radius:3px;font-family:var(--mono);line-height:1.4}
+.tile-act:hover{background:var(--bord);color:var(--text)}
+.tile-act.danger:hover{background:#3d1a1a;color:#f87171}
+/* resize handle */
+.tile-resize{position:absolute;bottom:0;right:0;width:14px;height:14px;cursor:se-resize;z-index:5}
+.tile-resize::after{content:'';position:absolute;bottom:3px;right:3px;width:7px;height:7px;border-right:2px solid rgba(255,255,255,.25);border-bottom:2px solid rgba(255,255,255,.25)}
+
+/* crop overlay inside tile */
+.crop-ov{position:absolute;top:24px;left:0;width:100%;bottom:0;display:none;z-index:20;cursor:crosshair}
+.crop-shade{position:absolute;inset:0;pointer-events:none}
+.crop-sel{position:absolute;pointer-events:none;display:none}
+.crop-cbtns{position:absolute;bottom:6px;right:6px;display:none;gap:5px;z-index:50}
+.crop-cbtns button{border:none;border-radius:5px;padding:4px 10px;font-family:var(--disp);font-weight:600;font-size:11px;cursor:pointer}
+.cbok{background:var(--acc);color:#fff}
+.cbcancel{background:#2a3040;color:var(--mut)}
+
+/* ── RIGHT PANEL: image list ── */
+#img-panel{width:190px;flex-shrink:0;display:flex;flex-direction:column;gap:6px}
+#img-panel-label{font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+#img-list{display:flex;flex-direction:column;gap:5px;overflow-y:auto;max-height:500px}
+.img-item{display:flex;align-items:center;gap:7px;background:var(--surf);border:1px solid var(--bord);border-radius:7px;padding:5px 7px;cursor:pointer}
+.img-item:hover{border-color:var(--accb)}
+.img-item img{width:46px;height:36px;object-fit:cover;border-radius:3px;flex-shrink:0}
+.img-item-info{flex:1;min-width:0}
+.img-item-name{font-size:10px;font-family:var(--mono);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.img-item-sz{font-size:9px;color:var(--mut);font-family:var(--mono);margin-top:1px}
+.img-item-del{border:none;background:none;color:var(--mut);font-size:11px;cursor:pointer;padding:2px 4px;border-radius:3px;flex-shrink:0}
+.img-item-del:hover{background:#3d1a1a;color:#f87171}
+
+/* ── DETECTION CONTROLS ── */
+.controls{width:100%;max-width:1140px;display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto auto auto;gap:9px;margin-bottom:12px;align-items:end}
+.cg label{display:block;font-size:10px;color:var(--mut);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.cg input[type=range]{width:100%;accent-color:var(--accb)}
+.cg .cv{font-size:11px;font-family:var(--mono);color:var(--accb);margin-top:3px}
+.abtn{border:none;border-radius:7px;padding:8px 14px;font-family:var(--disp);font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap;height:40px}
+#run-btn{background:var(--acc);color:#fff}
+#run-btn:hover{background:var(--accb)}
+#run-btn:disabled{background:var(--bord);color:var(--mut);cursor:not-allowed}
+#dl-btn{background:#163a20;color:#4ade80;display:none}
+#dl-btn:hover{background:#1e5530}
+#rst-btn{background:var(--surf2);color:var(--mut)}
+#rst-btn:hover{background:#333d52;color:var(--text)}
+
+/* Stats */
+.stats{width:100%;max-width:1140px;background:var(--surf);border:1px solid var(--bord);border-radius:8px;padding:11px 18px;display:none;gap:22px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.st{display:flex;flex-direction:column;gap:2px}
+.st .n{font-size:22px;font-weight:800;color:var(--accb);line-height:1;font-family:var(--mono)}
+.st .l{font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:1px;font-family:var(--mono)}
+.sdiv{width:1px;height:30px;background:var(--bord)}
+.smsg{font-size:12px;font-family:var(--mono);color:var(--grn);margin-left:auto}
+
+/* Result */
+#result-wrap{width:100%;max-width:1140px;display:none;background:#090b0f;border:1px solid var(--bord);border-radius:8px;overflow:hidden}
+#result-canvas{display:block;width:100%;height:auto}
+
+.tip{margin-top:10px;font-size:11px;font-family:var(--mono);color:var(--mut);text-align:center}
+</style>
+</head>
+<body>
+
+<header>
+  <div><h1>Pole <span>Counter</span></h1><p style="margin-top:3px">LV Network — Blob Detection Engine</p></div>
+  <p>Tema Region · North District</p>
+</header>
+
+<!-- Upload -->
+<div class="upload-zone" id="drop-zone">
+  <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" style="margin-bottom:5px;opacity:.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+  <p><strong>Click to upload</strong> or drag & drop — JPG · PNG · PDF · multiple files OK</p>
+  <input type="file" id="file-input" accept="image/*,.pdf" multiple>
+</div>
+
+<!-- PDF bar -->
+<div id="pdf-bar">
+  <label>PDF page:</label>
+  <input type="number" id="pdf-page-num" min="1" value="1">
+  <span id="pdf-page-total"></span>
+  <button class="tbtn" id="btn-load-page">Load page</button>
+</div>
+
+<!-- Top toolbar -->
+<div id="top-bar">
+  <span style="font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px">Selected tile:</span>
+  <button class="tbtn" id="btn-crop" disabled>✂ Crop</button>
+  <button class="tbtn" id="btn-eraser" disabled>◯ Eraser</button>
+  <div id="esz-wrap">
+    <label>Size</label>
+    <input type="range" id="esz" min="10" max="220" value="40">
+    <span id="esz-val">40px</span>
+  </div>
+  <div class="tsep"></div>
+  <button class="tbtn" id="btn-undo" disabled>↩ Undo</button>
+  <div class="tsep"></div>
+  <button class="tbtn" id="btn-clear-board" style="color:#f87171;border-color:#3d1a1a">✕ Clear board</button>
+  <span id="sel-name" style="font-size:11px;font-family:var(--mono);color:var(--accb);margin-left:6px"></span>
+</div>
+
+<!-- Main layout: board + image list -->
+<div id="main-layout">
+  <div id="board-outer">
+    <div id="board-label">Arrange images freely — drag to position, resize corner, select to crop/erase</div>
+    <div id="board"></div>
+  </div>
+  <div id="img-panel">
+    <div id="img-panel-label">Images <span id="img-count" style="color:var(--accb)"></span></div>
+    <div id="img-list"></div>
+    <button class="tbtn" id="btn-add" style="margin-top:4px;width:100%">+ Add more</button>
+    <input type="file" id="file-input2" accept="image/*,.pdf" multiple style="display:none">
+  </div>
+</div>
+
+<!-- Detection controls -->
+<div class="controls">
+  <div class="cg"><label>Dark threshold</label><input type="range" id="threshold" min="10" max="180" value="60"><div class="cv" id="threshold-val">60</div></div>
+  <div class="cg"><label>Min radius (px)</label><input type="range" id="minR" min="2" max="30" value="7"><div class="cv" id="minR-val">7</div></div>
+  <div class="cg"><label>Max radius (px)</label><input type="range" id="maxR" min="10" max="80" value="28"><div class="cv" id="maxR-val">28</div></div>
+  <div class="cg"><label>Merge sensitivity</label><input type="range" id="mergeT" min="10" max="90" value="57"><div class="cv" id="mergeT-val">57%</div></div>
+  <button class="abtn" id="run-btn" disabled>Detect &amp; Count</button>
+  <button class="abtn" id="rst-btn">↺ Reset</button>
+  <button class="abtn" id="dl-btn">⬇ Save</button>
+</div>
+
+<!-- Stats -->
+<div class="stats" id="stats">
+  <div class="st"><div class="n" id="cnt">0</div><div class="l">Poles detected</div></div>
+  <div class="sdiv"></div>
+  <div class="st"><div class="n" id="avgr">—</div><div class="l">Avg radius</div></div>
+  <div class="sdiv"></div>
+  <div class="st"><div class="n" id="imsz">—</div><div class="l">Canvas size</div></div>
+  <div class="smsg" id="smsg"></div>
+</div>
+
+<!-- Result -->
+<div id="result-wrap">
+  <canvas id="result-canvas"></canvas>
+</div>
+
+<p class="tip">Drag images on the board to arrange them exactly how you want — 2 on top, 2 below, any layout — then Detect & Count</p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+if(typeof pdfjsLib!=='undefined')
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ── refs ── */
+const board      = document.getElementById('board');
+const btnCrop    = document.getElementById('btn-crop');
+const btnEraser  = document.getElementById('btn-eraser');
+const btnUndo    = document.getElementById('btn-undo');
+const eszWrap    = document.getElementById('esz-wrap');
+const esz        = document.getElementById('esz');
+const eszVal     = document.getElementById('esz-val');
+const selName    = document.getElementById('sel-name');
+const runBtn     = document.getElementById('run-btn');
+const dlBtn      = document.getElementById('dl-btn');
+const rstBtn     = document.getElementById('rst-btn');
+const statsEl    = document.getElementById('stats');
+const resultWrap = document.getElementById('result-wrap');
+const resultC    = document.getElementById('result-canvas');
+const imgList    = document.getElementById('img-list');
+const pdfBar     = document.getElementById('pdf-bar');
+const pdfPageNum = document.getElementById('pdf-page-num');
+const pdfPageTotal=document.getElementById('pdf-page-total');
+const btnLoadPage= document.getElementById('btn-load-page');
+
+/* ── state ── */
+let tiles = [];        // {id,canvas,el,x,y,dispW,dispH,undoStack,name}
+let selId = null;
+let currentTool = null;
+let eraserCursor = null;
+let isErasing = false;
+let pdfDoc = null;
+let zTop = 10;
+
+/* ── sliders ── */
+['threshold','minR','maxR'].forEach(k=>{
+  document.getElementById(k).addEventListener('input',()=>{
+    document.getElementById(k+'-val').textContent=document.getElementById(k).value;
+  });
+});
+document.getElementById('mergeT').addEventListener('input',()=>{
+  document.getElementById('mergeT-val').textContent=document.getElementById('mergeT').value+'%';
+});
+const DEFS={threshold:60,minR:7,maxR:28,mergeT:57};
+rstBtn.addEventListener('click',()=>{
+  Object.entries(DEFS).forEach(([k,v])=>{
+    document.getElementById(k).value=v;
+    document.getElementById(k+'-val').textContent=k==='mergeT'?v+'%':String(v);
+  });
+});
+esz.addEventListener('input',()=>{ eszVal.textContent=esz.value+'px'; });
+
+/* ── upload ── */
+const dz=document.getElementById('drop-zone');
+const fi=document.getElementById('file-input');
+const fi2=document.getElementById('file-input2');
+dz.addEventListener('click',()=>fi.click());
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');handleFiles(e.dataTransfer.files);});
+fi.addEventListener('change',()=>{handleFiles(fi.files);fi.value='';});
+document.getElementById('btn-add').addEventListener('click',()=>fi2.click());
+fi2.addEventListener('change',()=>{handleFiles(fi2.files);fi2.value='';});
+
+function handleFiles(files){
+  for(const f of files){
+    if(f.type==='application/pdf') loadPDF(f);
+    else loadImg(f);
+  }
+}
+function loadImg(file){
+  const url=URL.createObjectURL(file);
+  const img=new Image();
+  img.onload=()=>{ addTile(imgToCanvas(img),file.name); URL.revokeObjectURL(url); };
+  img.src=url;
+}
+
+/* ── PDF ── */
+async function loadPDF(file){
+  const ab=await file.arrayBuffer();
+  pdfDoc=await pdfjsLib.getDocument({data:ab}).promise;
+  pdfPageTotal.textContent=`of ${pdfDoc.numPages}`;
+  pdfPageNum.max=pdfDoc.numPages; pdfPageNum.value=1;
+  pdfBar.style.display='flex';
+  await renderPDFPage(1,file.name);
+}
+async function renderPDFPage(n,fname){
+  const page=await pdfDoc.getPage(n);
+  const vp=page.getViewport({scale:2.0});
+  const c=mkCanvas(vp.width,vp.height);
+  await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  addTile(c,(fname||'PDF')+' p.'+n);
+}
+btnLoadPage.addEventListener('click',()=>{
+  if(!pdfDoc)return;
+  const n=Math.max(1,Math.min(pdfDoc.numPages,parseInt(pdfPageNum.value)||1));
+  pdfPageNum.value=n; renderPDFPage(n);
+});
+
+/* ── helpers ── */
+function mkCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function imgToCanvas(img){const c=mkCanvas(img.width,img.height);c.getContext('2d').drawImage(img,0,0);return c;}
+function thumbUrl(canvas){
+  const t=mkCanvas(46,36); const tc=t.getContext('2d');
+  const s=Math.min(46/canvas.width,36/canvas.height);
+  const tw=canvas.width*s,th=canvas.height*s;
+  tc.fillStyle='#fff';tc.fillRect(0,0,46,36);
+  tc.drawImage(canvas,(46-tw)/2,(36-th)/2,tw,th);
+  return t.toDataURL('image/jpeg',.6);
+}
+
+/* ── Add tile to board ── */
+function addTile(canvas,name){
+  // display size: max 320px wide or 240px tall, keep aspect
+  const maxW=320, maxH=240;
+  const scale=Math.min(1,maxW/canvas.width,maxH/canvas.height);
+  const dispW=Math.round(canvas.width*scale);
+  const dispH=Math.round(canvas.height*scale);
+
+  // stagger position
+  const offset=tiles.length*22;
+  const x=Math.min(offset, board.offsetWidth - dispW - 20);
+  const y=Math.min(offset, board.offsetHeight - dispH - 40);
+
+  const id='t'+Date.now()+Math.random().toString(36).slice(2,5);
+  const tile={id,canvas,name,x:Math.max(4,x),y:Math.max(4,y),dispW,dispH,undoStack:[]};
+  tiles.push(tile);
+  buildTileEl(tile);
+  selectTile(id);
+  updateImgList();
+  runBtn.disabled=false;
+}
+
+function buildTileEl(tile){
+  const el=document.createElement('div');
+  el.className='tile'; el.id=tile.id;
+  el.style.cssText=`left:${tile.x}px;top:${tile.y}px;width:${tile.dispW}px;z-index:${zTop++}`;
+
+  // header
+  const hdr=document.createElement('div'); hdr.className='tile-hdr';
+  const nm=document.createElement('span'); nm.className='tile-name'; nm.textContent=tile.name; nm.title=tile.name;
+  const acts=document.createElement('div'); acts.className='tile-acts';
+  ['✂','◯','✕'].forEach((lbl,i)=>{
+    const b=document.createElement('button'); b.className='tile-act'+(i===2?' danger':'');
+    b.textContent=lbl; b.title=['Crop this image','Erase on this image','Remove'][i];
+    b.addEventListener('click',e=>{
+      e.stopPropagation(); selectTile(tile.id);
+      if(i===0) setTool('crop');
+      else if(i===1) setTool('eraser');
+      else removeTile(tile.id);
+    });
+    acts.appendChild(b);
+  });
+  hdr.appendChild(nm); hdr.appendChild(acts); el.appendChild(hdr);
+
+  // display canvas
+  const dc=mkCanvas(tile.canvas.width,tile.canvas.height);
+  dc.style.cssText=`width:${tile.dispW}px;height:${tile.dispH}px;display:block`;
+  dc.getContext('2d').drawImage(tile.canvas,0,0);
+  tile.dispC=dc; el.appendChild(dc);
+
+  // crop overlay
+  const ov=document.createElement('div'); ov.className='crop-ov';
+  const shade=document.createElement('canvas'); shade.className='crop-shade';
+  shade.style.cssText=`position:absolute;inset:0;width:100%;height:100%;pointer-events:none`;
+  const sel=document.createElement('div'); sel.className='crop-sel';
+  sel.style.cssText='position:absolute;border:3px solid #000;outline:1.5px solid #fff;display:none;box-shadow:0 0 0 9999px rgba(0,0,0,.5)';
+  ov.appendChild(shade); ov.appendChild(sel);
+  el.appendChild(ov);
+  // buttons are OUTSIDE the overlay so they are never blocked by it
+  const cbtns=document.createElement('div'); cbtns.className='crop-cbtns';
+  cbtns.innerHTML='<button class="cbcancel">Cancel</button><button class="cbok">✓ Apply</button>';
+  el.appendChild(cbtns);
+  tile.cropOv=ov; tile.cropSel=sel; tile.cropCbtns=cbtns; tile.cropShade=shade;
+  setupCropOnTile(tile);
+
+  // resize handle
+  const rh=document.createElement('div'); rh.className='tile-resize';
+  el.appendChild(rh);
+  setupResize(tile,rh,el);
+
+  // drag
+  setupDrag(tile,el,hdr);
+
+  el.addEventListener('mousedown',e=>{
+    if(!e.target.classList.contains('tile-act')&&!e.target.classList.contains('tile-resize'))
+      selectTile(tile.id);
+  });
+
+  board.appendChild(el);
+  tile.el=el;
+}
+
+function syncDispCanvas(tile){
+  tile.dispC.getContext('2d').clearRect(0,0,tile.canvas.width,tile.canvas.height);
+  tile.dispC.getContext('2d').drawImage(tile.canvas,0,0);
+  updateImgList();
+}
+
+/* ── select tile ── */
+function selectTile(id){
+  tiles.forEach(t=>t.el&&t.el.classList.remove('sel'));
+  selId=id;
+  const t=tiles.find(x=>x.id===id); if(!t)return;
+  t.el.classList.add('sel');
+  t.el.style.zIndex=++zTop;
+  btnCrop.disabled=false; btnEraser.disabled=false;
+  selName.textContent=t.name;
+}
+
+/* ── remove tile ── */
+function removeTile(id){
+  const t=tiles.find(x=>x.id===id); if(!t)return;
+  t.el.remove(); tiles=tiles.filter(x=>x.id!==id);
+  if(selId===id){ selId=null; btnCrop.disabled=true; btnEraser.disabled=true; selName.textContent=''; }
+  updateImgList();
+  if(!tiles.length) runBtn.disabled=true;
+}
+
+/* ── image list panel ── */
+function updateImgList(){
+  imgList.innerHTML='';
+  document.getElementById('img-count').textContent=`(${tiles.length})`;
+  tiles.forEach(tile=>{
+    const div=document.createElement('div'); div.className='img-item';
+    const img=document.createElement('img'); img.src=thumbUrl(tile.canvas);
+    const info=document.createElement('div'); info.className='img-item-info';
+    info.innerHTML=`<div class="img-item-name" title="${tile.name}">${tile.name}</div>
+      <div class="img-item-sz">${tile.canvas.width}×${tile.canvas.height}</div>`;
+    const del=document.createElement('button'); del.className='img-item-del'; del.textContent='✕';
+    del.addEventListener('click',e=>{e.stopPropagation();removeTile(tile.id);});
+    div.appendChild(img); div.appendChild(info); div.appendChild(del);
+    div.addEventListener('click',()=>{ selectTile(tile.id); tile.el.scrollIntoView({behavior:'smooth',block:'nearest'}); });
+    imgList.appendChild(div);
+  });
+}
+
+/* ── DRAG tiles on board ── */
+function setupDrag(tile,el,handle){
+  let dragging=false,ox=0,oy=0;
+  handle.addEventListener('mousedown',e=>{
+    if(currentTool==='eraser'&&selId===tile.id)return;
+    dragging=true; selectTile(tile.id);
+    ox=e.clientX-tile.x; oy=e.clientY-tile.y;
+    el.style.cursor='grabbing'; e.preventDefault();
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!dragging)return;
+    tile.x=Math.max(0,Math.min(board.offsetWidth-tile.dispW-4,e.clientX-ox));
+    tile.y=Math.max(0,Math.min(board.offsetHeight-tile.dispH-28,e.clientY-oy));
+    el.style.left=tile.x+'px'; el.style.top=tile.y+'px';
+  });
+  document.addEventListener('mouseup',()=>{ if(dragging){dragging=false;el.style.cursor='grab';} });
+}
+
+/* ── RESIZE ── */
+function setupResize(tile,handle,el){
+  let resizing=false,sx,sy,sw,sh;
+  handle.addEventListener('mousedown',e=>{
+    e.stopPropagation(); e.preventDefault();
+    resizing=true; sx=e.clientX; sy=e.clientY; sw=tile.dispW; sh=tile.dispH;
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!resizing)return;
+    const aspect=tile.canvas.height/tile.canvas.width;
+    tile.dispW=Math.max(80,sw+(e.clientX-sx));
+    tile.dispH=Math.round(tile.dispW*aspect);
+    el.style.width=tile.dispW+'px';
+    tile.dispC.style.width=tile.dispW+'px';
+    tile.dispC.style.height=tile.dispH+'px';
+    // resize crop overlay too
+    tile.cropOv.style.height=tile.dispH+'px';
+  });
+  document.addEventListener('mouseup',()=>{ resizing=false; });
+}
+
+/* ═══════════════════
+   CROP per tile
+═══════════════════ */
+function setupCropOnTile(tile){
+  const ov=tile.cropOv, sel=tile.cropSel, cbtns=tile.cropCbtns;
+
+  // store crop coords on tile so they survive closures
+  tile._cs=null; tile._ce=null; let dragging=false;
+
+  ov.addEventListener('mousedown',e=>{
+    e.stopPropagation(); e.preventDefault();
+    dragging=true;
+    const r=ov.getBoundingClientRect();
+    tile._cs={px:e.clientX-r.left, py:e.clientY-r.top};
+    tile._ce=null;
+    sel.style.display='none'; cbtns.style.display='none';
+  });
+
+  ov.addEventListener('mousemove',e=>{
+    if(!dragging)return;
+    const r=ov.getBoundingClientRect();
+    tile._ce={px:e.clientX-r.left, py:e.clientY-r.top};
+    applySel();
+  });
+
+  ov.addEventListener('mouseup',e=>{
+    if(!dragging)return;
+    dragging=false;
+    const r=ov.getBoundingClientRect();
+    tile._ce={px:e.clientX-r.left, py:e.clientY-r.top};
+    applySel();
+    const cs=tile._cs, ce=tile._ce;
+    if(cs&&ce&&Math.abs(ce.px-cs.px)>6&&Math.abs(ce.py-cs.py)>6){
+      cbtns.style.display='flex';
+    }
+  });
+
+  function applySel(){
+    const cs=tile._cs, ce=tile._ce; if(!cs||!ce)return;
+    const x=Math.min(cs.px,ce.px), y=Math.min(cs.py,ce.py);
+    const w=Math.abs(ce.px-cs.px), h=Math.abs(ce.py-cs.py);
+    sel.style.display='block';
+    sel.style.left=x+'px'; sel.style.top=y+'px';
+    sel.style.width=w+'px'; sel.style.height=h+'px';
+  }
+
+  // Use click (not mousedown) on buttons - overlay is a sibling not a parent of buttons
+  cbtns.querySelector('.cbok').addEventListener('click', e=>{
+    e.stopPropagation();
+    const cs=tile._cs, ce=tile._ce; if(!cs||!ce)return;
+    // ov covers the dispC exactly - same coordinate space
+    const scaleX=tile.canvas.width/tile.dispW;
+    const scaleY=tile.canvas.height/tile.dispH;
+    const x1=Math.max(0,Math.round(Math.min(cs.px,ce.px)*scaleX));
+    const y1=Math.max(0,Math.round(Math.min(cs.py,ce.py)*scaleY));
+    const cw=Math.min(tile.canvas.width-x1, Math.max(4,Math.round(Math.abs(ce.px-cs.px)*scaleX)));
+    const ch=Math.min(tile.canvas.height-y1, Math.max(4,Math.round(Math.abs(ce.py-cs.py)*scaleY)));
+    if(cw<4||ch<4)return;
+    saveTileUndo(tile);
+    const cropped=mkCanvas(cw,ch);
+    cropped.getContext('2d').drawImage(tile.canvas,x1,y1,cw,ch,0,0,cw,ch);
+    tile.canvas=cropped;
+    const sc=Math.min(1,320/cw,240/ch);
+    tile.dispW=Math.round(cw*sc); tile.dispH=Math.round(ch*sc);
+    tile.el.style.width=tile.dispW+'px';
+    tile.dispC.width=cw; tile.dispC.height=ch;
+    tile.dispC.style.width=tile.dispW+'px';
+    tile.dispC.style.height=tile.dispH+'px';
+    tile._cs=null; tile._ce=null;
+    syncDispCanvas(tile);
+    closeCropOv(tile); setTool(null); updateImgList();
+  });
+
+  cbtns.querySelector('.cbcancel').addEventListener('click', e=>{
+    e.stopPropagation();
+    tile._cs=null; tile._ce=null;
+    closeCropOv(tile); setTool(null);
+  });
+}
+
+function openCropOv(tile){
+  tile.cropOv.style.display='block';
+  tile.cropOv.style.pointerEvents='all';
+  tile.cropSel.style.display='none';
+  tile.cropCbtns.style.display='none';
+  tile.el.classList.add('cropping');
+}
+function closeCropOv(tile){
+  tile.cropOv.style.display='none';
+  tile.cropSel.style.display='none';
+  tile.cropCbtns.style.display='none';
+  tile.el.classList.remove('cropping');
+}
+
+/* ═══════════════════
+   ERASER per tile
+═══════════════════ */
+function setupEraserOnTile(tile){
+  const dc=tile.dispC;
+  function pos(e){
+    const r=dc.getBoundingClientRect();
+    return{cx:(e.clientX-r.left)*tile.canvas.width/tile.dispW,
+           cy:(e.clientY-r.top)*tile.canvas.height/tile.dispH};
+  }
+  function doErase(e){
+    if(!isErasing)return;
+    const{cx,cy}=pos(e); const rad=parseInt(esz.value)/2;
+    const tctx=tile.canvas.getContext('2d');
+    tctx.save(); tctx.globalCompositeOperation='destination-out';
+    tctx.beginPath(); tctx.arc(cx,cy,rad,0,Math.PI*2);
+    tctx.fillStyle='rgba(0,0,0,1)'; tctx.fill(); tctx.restore();
+    tctx.save(); tctx.globalCompositeOperation='destination-over';
+    tctx.fillStyle='#fff'; tctx.fillRect(0,0,tile.canvas.width,tile.canvas.height); tctx.restore();
+    syncDispCanvas(tile);
+  }
+  dc.addEventListener('mousemove',e=>{ if(currentTool==='eraser'&&selId===tile.id){moveCursor(e,tile);doErase(e);} });
+  dc.addEventListener('mousedown',e=>{
+    if(currentTool!=='eraser'||selId!==tile.id)return;
+    e.preventDefault(); e.stopPropagation();
+    saveTileUndo(tile); isErasing=true; doErase(e);
+  });
+  dc.addEventListener('mouseup',()=>isErasing=false);
+  dc.addEventListener('mouseleave',()=>{ isErasing=false; if(eraserCursor)eraserCursor.style.display='none'; });
+  dc.addEventListener('wheel',e=>{
+    if(currentTool!=='eraser'||selId!==tile.id)return;
+    e.preventDefault();
+    let v=parseInt(esz.value)+(e.deltaY<0?8:-8);
+    v=Math.max(10,Math.min(220,v)); esz.value=v; eszVal.textContent=v+'px';
+  },{passive:false});
+  tile._eraserSetup=true;
+}
+
+function moveCursor(e,tile){
+  if(currentTool!=='eraser')return;
+  if(!eraserCursor){
+    eraserCursor=document.createElement('div');
+    eraserCursor.style.cssText='position:fixed;border-radius:50%;border:2px solid #000;outline:1px solid #fff;background:rgba(255,255,255,0.08);pointer-events:none;z-index:9999;transform:translate(-50%,-50%)';
+    document.body.appendChild(eraserCursor);
+  }
+  // eraser radius is in SOURCE canvas px; convert to screen px
+  const rad=parseInt(esz.value)/2;
+  let screenDiam;
+  if(tile){
+    const r=tile.dispC.getBoundingClientRect();
+    const displayScale=r.width/tile.canvas.width; // screen px per canvas px
+    screenDiam=Math.round(rad*2*displayScale);
+  } else {
+    screenDiam=parseInt(esz.value);
+  }
+  eraserCursor.style.display='block';
+  eraserCursor.style.width=screenDiam+'px';
+  eraserCursor.style.height=screenDiam+'px';
+  eraserCursor.style.left=e.clientX+'px';
+  eraserCursor.style.top=e.clientY+'px';
+}
+
+/* ── undo per tile ── */
+function saveTileUndo(tile){
+  tile.undoStack.push(tile.canvas.getContext('2d').getImageData(0,0,tile.canvas.width,tile.canvas.height));
+  if(tile.undoStack.length>15)tile.undoStack.shift();
+  btnUndo.disabled=false;
+}
+btnUndo.addEventListener('click',()=>{
+  const tile=tiles.find(x=>x.id===selId); if(!tile||!tile.undoStack.length)return;
+  tile.canvas.getContext('2d').putImageData(tile.undoStack.pop(),0,0);
+  syncDispCanvas(tile);
+  if(!tile.undoStack.length)btnUndo.disabled=true;
+});
+
+/* ── tool switching ── */
+function setTool(tool){
+  currentTool=tool;
+  btnCrop.classList.toggle('on',tool==='crop');
+  btnEraser.classList.toggle('on',tool==='eraser');
+  eszWrap.style.display=tool==='eraser'?'flex':'none';
+  if(tool!=='eraser'&&eraserCursor)eraserCursor.style.display='none';
+
+  const tile=tiles.find(x=>x.id===selId);
+
+  // close all crop overlays
+  tiles.forEach(t=>closeCropOv(t));
+
+  if(tool==='crop'&&tile) openCropOv(tile);
+  if(tool==='eraser'&&tile&&!tile._eraserSetup) setupEraserOnTile(tile);
+  // set cursor on all tile display canvases
+  tiles.forEach(t=>{
+    if(t.dispC) t.dispC.style.cursor = tool==='eraser'&&selId===t.id?'none':'default';
+  });
+}
+btnCrop.addEventListener('click',()=>setTool(currentTool==='crop'?null:'crop'));
+btnEraser.addEventListener('click',()=>setTool(currentTool==='eraser'?null:'eraser'));
+
+/* ── clear board ── */
+document.getElementById('btn-clear-board').addEventListener('click',()=>{
+  tiles.forEach(t=>t.el&&t.el.remove()); tiles=[];
+  selId=null; btnCrop.disabled=true; btnEraser.disabled=true; runBtn.disabled=true;
+  selName.textContent=''; updateImgList();
+  statsEl.style.display='none'; resultWrap.style.display='none'; dlBtn.style.display='none';
+});
+
+/* ═══════════════════
+   FLATTEN BOARD → DETECT
+═══════════════════ */
+runBtn.addEventListener('click',()=>{
+  if(!tiles.length)return;
+  setTool(null);
+
+  // bounding box of all tiles on board
+  let minX=Infinity,minY=Infinity,maxX=0,maxY=0;
+  tiles.forEach(t=>{
+    const left=t.x, top=t.y;
+    const right=t.x+t.dispW, bottom=t.y+t.dispH;
+    if(left<minX)minX=left; if(top<minY)minY=top;
+    if(right>maxX)maxX=right; if(bottom>maxY)maxY=bottom;
+  });
+
+  // scale factor: board display px → actual canvas px
+  // We render at 2x for quality
+  const RENDER_SCALE=2;
+  const bW=Math.round((maxX-minX)*RENDER_SCALE);
+  const bH=Math.round((maxY-minY)*RENDER_SCALE);
+
+  const big=mkCanvas(bW,bH);
+  const bctx=big.getContext('2d');
+  bctx.fillStyle='#ffffff'; bctx.fillRect(0,0,bW,bH);
+
+  // draw each tile at its board position
+  tiles.forEach(t=>{
+    const dx=Math.round((t.x-minX)*RENDER_SCALE);
+    const dy=Math.round((t.y-minY)*RENDER_SCALE);
+    const dw=Math.round(t.dispW*RENDER_SCALE);
+    const dh=Math.round(t.dispH*RENDER_SCALE);
+    bctx.drawImage(t.canvas,0,0,t.canvas.width,t.canvas.height,dx,dy,dw,dh);
+  });
+
+  runDetection(big, tiles.length);
+});
+
+function runDetection(src, numImages){
+  const threshold=parseInt(document.getElementById('threshold').value);
+  const minR=parseInt(document.getElementById('minR').value);
+  const maxR=parseInt(document.getElementById('maxR').value);
+  const MERGE_T=parseInt(document.getElementById('mergeT').value)/100;
+  const CIRC_MIN=0.35;
+  const W=src.width,H=src.height;
+
+  const data=src.getContext('2d').getImageData(0,0,W,H).data;
+  const mask=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++)
+    mask[i]=(0.299*data[i*4]+0.587*data[i*4+1]+0.114*data[i*4+2])<threshold?1:0;
+
+  const labels=new Int32Array(W*H).fill(-1);
+  let lid=0; const blobs=[];
+  for(let y=0;y<H;y++){
+    for(let x=0;x<W;x++){
+      const idx=y*W+x; if(!mask[idx]||labels[idx]!==-1)continue;
+      const q=[idx];labels[idx]=lid;const px=[];let hd=0;
+      while(hd<q.length){
+        const cur=q[hd++];px.push(cur);
+        const cx2=cur%W,cy2=(cur/W)|0;
+        for(const n of[cy2>0?cur-W:-1,cy2<H-1?cur+W:-1,cx2>0?cur-1:-1,cx2<W-1?cur+1:-1])
+          if(n>=0&&mask[n]&&labels[n]===-1){labels[n]=lid;q.push(n);}
+      }
+      let mnX=W,mnY=H,mxX=0,mxY=0,sX=0,sY=0;
+      for(const p of px){const bx=p%W,by=(p/W)|0;if(bx<mnX)mnX=bx;if(bx>mxX)mxX=bx;if(by<mnY)mnY=by;if(by>mxY)mxY=by;sX+=bx;sY+=by;}
+      const r=Math.max(mxX-mnX,mxY-mnY)/2;
+      if(r>=minR&&r<=maxR&&px.length/(Math.PI*r*r+0.001)>CIRC_MIN)
+        blobs.push({cx:sX/px.length,cy:sY/px.length,r});
+      lid++;
+    }
+  }
+
+  const used=new Array(blobs.length).fill(false);const merged=[];
+  for(let i=0;i<blobs.length;i++){
+    if(used[i])continue;
+    let gx=blobs[i].cx,gy=blobs[i].cy,gr=blobs[i].r,cnt=1;
+    for(let j=i+1;j<blobs.length;j++){
+      if(used[j])continue;
+      const dx=blobs[i].cx-blobs[j].cx,dy=blobs[i].cy-blobs[j].cy;
+      if(Math.sqrt(dx*dx+dy*dy)<(blobs[i].r+blobs[j].r)*MERGE_T){gx+=blobs[j].cx;gy+=blobs[j].cy;gr=Math.max(gr,blobs[j].r);used[j]=true;cnt++;}
+    }
+    merged.push({cx:gx/cnt,cy:gy/cnt,r:gr});
+  }
+
+  resultC.width=W; resultC.height=H;
+  const rctx=resultC.getContext('2d');
+  rctx.drawImage(src,0,0);
+  const lw=Math.max(2,W/600);
+  merged.forEach((b,i)=>{
+    const pad=b.r*1.55;
+    rctx.beginPath();rctx.arc(b.cx,b.cy,pad,0,Math.PI*2);rctx.fillStyle='rgba(26,79,214,0.20)';rctx.fill();
+    rctx.beginPath();rctx.arc(b.cx,b.cy,pad,0,Math.PI*2);rctx.strokeStyle='#1a4fd6';rctx.lineWidth=lw;rctx.stroke();
+    const fs=Math.max(10,Math.min(20,pad*0.95));
+    rctx.font=`bold ${fs}px Space Mono,monospace`;rctx.fillStyle='#ffffff';rctx.textAlign='center';rctx.textBaseline='middle';
+    rctx.fillText(i+1,b.cx,b.cy);
+  });
+
+  document.getElementById('cnt').textContent=merged.length;
+  document.getElementById('avgr').textContent=merged.length?Math.round(merged.reduce((s,b)=>s+b.r,0)/merged.length):0;
+  document.getElementById('imsz').textContent=`${W}×${H}`;
+  document.getElementById('smsg').textContent=`✓ ${merged.length} poles across ${numImages} image${numImages>1?'s':''}`;
+  statsEl.style.display='flex'; resultWrap.style.display='block'; dlBtn.style.display='block';
+  resultC.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+dlBtn.addEventListener('click',()=>{
+  const a=document.createElement('a'); a.download='poles_annotated.png';
+  a.href=resultC.toDataURL('image/png'); a.click();
+});
+
+document.addEventListener('mouseleave',()=>{ if(eraserCursor)eraserCursor.style.display='none'; });
+</script>
+</body>
+</html>

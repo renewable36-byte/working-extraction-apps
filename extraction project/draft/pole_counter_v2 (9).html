@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pole Counter — LV Network</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0f14;--surf:#161a22;--surf2:#1e2330;--bord:#2a3040;
+  --acc:#1a4fd6;--accb:#3b6ef8;--text:#e8eaf0;--mut:#6b7280;--grn:#22c55e;
+  --mono:'Space Mono',monospace;--disp:'Syne',sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--disp);display:flex;flex-direction:column;align-items:center;padding:20px 14px;min-height:100vh}
+
+header{width:100%;max-width:1100px;margin-bottom:14px;border-bottom:1px solid var(--bord);padding-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:6px}
+header h1{font-size:22px;font-weight:800;letter-spacing:-.5px}
+header h1 span{color:var(--accb)}
+header p{font-size:11px;color:var(--mut);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px}
+
+/* ─ Upload ─ */
+.upload-zone{width:100%;max-width:1100px;border:1.5px dashed var(--bord);border-radius:10px;padding:18px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;background:var(--surf);margin-bottom:10px}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accb);background:#1a2035}
+.upload-zone p{color:var(--mut);font-size:13px;font-family:var(--mono)}
+.upload-zone p strong{color:var(--text)}
+#fi{display:none}
+
+/* ─ PDF bar ─ */
+#pdf-bar{display:none;width:100%;max-width:1100px;background:var(--surf);border:1px solid var(--bord);border-radius:8px;padding:8px 14px;margin-bottom:10px;align-items:center;gap:10px;flex-wrap:wrap}
+#pdf-bar label,#pdf-bar span{font-size:11px;font-family:var(--mono);color:var(--mut)}
+#pdf-bar input[type=number]{background:var(--surf2);border:1px solid var(--bord);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:13px;padding:3px 8px;width:58px}
+
+/* ─ Board toolbar ─ */
+.tbar{width:100%;max-width:1100px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.tb{border:1.5px solid var(--bord);background:var(--surf);color:var(--mut);border-radius:7px;padding:6px 12px;font-family:var(--disp);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap}
+.tb:hover{border-color:var(--accb);color:var(--text)}
+.tb.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tb:disabled{opacity:.3;cursor:not-allowed;pointer-events:none}
+.tsep{width:1px;height:24px;background:var(--bord);margin:0 2px}
+#esz-wrap{display:none;align-items:center;gap:6px}
+#esz-wrap label{font-size:10px;color:var(--mut);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px}
+#esz{accent-color:var(--accb);width:80px}
+#esz-val{font-size:11px;font-family:var(--mono);color:var(--accb);min-width:28px}
+
+/* ─ Board ─ */
+#board-row{width:100%;max-width:1100px;display:flex;gap:10px;margin-bottom:12px}
+#board-wrap{flex:1;min-width:0}
+#board-lbl{font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px}
+#board{position:relative;width:100%;height:540px;background:#070910;border:1px solid var(--bord);border-radius:10px;overflow:auto}
+#bi{position:relative;min-width:100%;min-height:540px}
+#bi::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:40px 40px;pointer-events:none}
+
+/* ─ Tiles ─ */
+.tile{position:absolute;border:2px solid var(--bord);border-radius:6px;user-select:none}
+.tile.sel{border-color:var(--accb)!important}
+.tile-hdr{height:24px;background:var(--surf2);border-radius:4px 4px 0 0;display:flex;align-items:center;justify-content:space-between;padding:0 6px;cursor:grab;gap:4px}
+.tile-hdr:active{cursor:grabbing}
+.tile-nm{font-size:10px;font-family:var(--mono);color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100px}
+.tile-acts{display:flex;gap:2px}
+.ta{border:none;background:none;color:var(--mut);cursor:pointer;font-size:11px;padding:1px 5px;border-radius:3px;font-family:var(--mono);line-height:1.6}
+.ta:hover{background:var(--bord);color:var(--text)}
+.ta.del:hover{background:#3d1a1a;color:#f87171}
+.tile-body{position:relative;overflow:hidden}
+.tile-body canvas{display:block}
+.rz{position:absolute;bottom:0;right:0;width:16px;height:16px;cursor:se-resize;z-index:5}
+.rz::after{content:'';position:absolute;bottom:3px;right:3px;width:8px;height:8px;border-right:2px solid rgba(255,255,255,.3);border-bottom:2px solid rgba(255,255,255,.3)}
+
+/* ─ Crop overlay ─ */
+.crop-ov{position:absolute;inset:0;display:none;cursor:crosshair;z-index:15}
+.crop-sel{position:absolute;pointer-events:none;display:none;border:2px solid #000;outline:1px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.45)}
+.crop-btns{position:absolute;bottom:6px;right:6px;display:none;gap:5px;z-index:20}
+.crop-btns button{border:none;border-radius:5px;padding:5px 12px;font-family:var(--disp);font-weight:600;font-size:12px;cursor:pointer}
+.cbok{background:var(--acc);color:#fff}
+.cbx{background:#2a3040;color:var(--mut)}
+
+/* ─ Image list ─ */
+#img-panel{width:170px;flex-shrink:0;display:flex;flex-direction:column;gap:5px}
+#img-panel label{font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+#img-list{display:flex;flex-direction:column;gap:4px;overflow-y:auto;max-height:490px}
+.ii{display:flex;align-items:center;gap:6px;background:var(--surf);border:1px solid var(--bord);border-radius:7px;padding:5px 6px;cursor:pointer}
+.ii:hover{border-color:var(--accb)}
+.ii img{width:42px;height:32px;object-fit:cover;border-radius:3px;flex-shrink:0}
+.ii-info{flex:1;min-width:0}
+.ii-name{font-size:10px;font-family:var(--mono);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ii-sz{font-size:9px;color:var(--mut);font-family:var(--mono)}
+.ii-del{border:none;background:none;color:var(--mut);font-size:11px;cursor:pointer;padding:2px 4px;border-radius:3px}
+.ii-del:hover{background:#3d1a1a;color:#f87171}
+
+/* ─ Detection controls ─ */
+.det{width:100%;max-width:1100px;display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto auto auto;gap:9px;margin-bottom:10px;align-items:end}
+.cg label{display:block;font-size:10px;color:var(--mut);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.cg input[type=range]{width:100%;accent-color:var(--accb)}
+.cg .cv{font-size:11px;font-family:var(--mono);color:var(--accb);margin-top:3px}
+.ab{border:none;border-radius:7px;padding:8px 14px;font-family:var(--disp);font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap;height:40px}
+#run{background:var(--acc);color:#fff}
+#run:hover{background:var(--accb)}
+#run:disabled{background:var(--bord);color:var(--mut);cursor:not-allowed}
+#save{background:#163a20;color:#4ade80;display:none}
+#save:hover{background:#1e5530}
+#rst{background:var(--surf2);color:var(--mut)}
+#rst:hover{background:#333d52;color:var(--text)}
+
+/* ─ Fix toolbar ─ */
+#fix-bar{width:100%;max-width:1100px;display:none;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.fb{border:1.5px solid var(--bord);background:var(--surf);color:var(--mut);border-radius:8px;padding:7px 14px;font-family:var(--disp);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s}
+.fb:hover{border-color:var(--accb);color:var(--text)}
+.fb.rm{background:#3d1a1a;border-color:#f87171;color:#f87171}
+.fb.ad{background:#163a20;border-color:#4ade80;color:#4ade80}
+#fix-hint{font-size:11px;font-family:var(--mono);color:var(--mut);margin-left:4px}
+
+/* ─ Stats ─ */
+#stats{width:100%;max-width:1100px;background:var(--surf);border:1px solid var(--bord);border-radius:8px;padding:11px 18px;display:none;gap:22px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.st .n{font-size:22px;font-weight:800;color:var(--accb);line-height:1;font-family:var(--mono)}
+.st .l{font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:1px;font-family:var(--mono)}
+.sdiv{width:1px;height:30px;background:var(--bord)}
+.smsg{font-size:12px;font-family:var(--mono);color:var(--grn);margin-left:auto}
+
+/* ─ Result ─ */
+#res-wrap{width:100%;max-width:1100px;display:none;background:#070910;border:1px solid var(--bord);border-radius:8px;overflow:hidden;position:relative}
+#res-cv{display:block;width:100%;height:auto}
+#res-cv.rm{cursor:crosshair}
+#res-cv.ad{cursor:crosshair}
+#res-lbl{position:absolute;top:8px;left:8px;background:rgba(7,9,16,.9);border:1px solid var(--bord);border-radius:5px;padding:3px 9px;font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px;pointer-events:none}
+
+.tip{margin-top:10px;font-size:11px;font-family:var(--mono);color:var(--mut);text-align:center;width:100%;max-width:1100px}
+</style>
+</head>
+<body>
+
+<header>
+  <div><h1>Pole <span>Counter</span></h1><p style="margin-top:2px">LV Network — Blob Detection Engine</p></div>
+  <p>Tema Region · North District</p>
+</header>
+
+<div class="upload-zone" id="dz">
+  <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" style="margin-bottom:5px;opacity:.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+  <p><strong>Click to upload</strong> or drag & drop — JPG · PNG · PDF · multiple files OK</p>
+  <input type="file" id="fi" accept="image/*,.pdf" multiple>
+</div>
+
+<div id="pdf-bar">
+  <label>PDF page:</label>
+  <input type="number" id="pg" min="1" value="1">
+  <span id="pg-tot"></span>
+  <button class="tb" id="pg-load">Load page</button>
+  <span id="pg-name" style="color:var(--mut)"></span>
+</div>
+
+<div class="tbar">
+  <button class="tb" id="btn-crop" disabled>✂ Crop</button>
+  <button class="tb" id="btn-erase" disabled>◯ Eraser</button>
+  <div id="esz-wrap">
+    <label>Size</label><input type="range" id="esz" min="10" max="220" value="40"><span id="esz-val">40px</span>
+  </div>
+  <div class="tsep"></div>
+  <button class="tb" id="btn-undo" disabled>↩ Undo</button>
+  <div class="tsep"></div>
+  <button class="tb" id="btn-more">+ Add more</button>
+  <input type="file" id="fi2" accept="image/*,.pdf" multiple style="display:none">
+  <div class="tsep"></div>
+  <button class="tb" id="btn-clr" style="color:#f87171;border-color:#3d1a1a">✕ Clear board</button>
+  <span id="sel-nm" style="font-size:11px;font-family:var(--mono);color:var(--accb);margin-left:4px"></span>
+</div>
+
+<div id="board-row">
+  <div id="board-wrap">
+    <div id="board-lbl">Drag tiles freely to arrange your maps — 2 on top, 2 below, any layout</div>
+    <div id="board"><div id="bi"></div></div>
+  </div>
+  <div id="img-panel">
+    <label>Images <span id="img-cnt" style="color:var(--accb)"></span></label>
+    <div id="img-list"></div>
+  </div>
+</div>
+
+<div class="det">
+  <div class="cg"><label>Dark threshold</label><input type="range" id="threshold" min="10" max="180" value="60"><div class="cv" id="tv">60</div></div>
+  <div class="cg"><label>Min radius (px)</label><input type="range" id="minR" min="2" max="30" value="7"><div class="cv" id="mrv">7</div></div>
+  <div class="cg"><label>Max radius (px)</label><input type="range" id="maxR" min="10" max="80" value="35"><div class="cv" id="MRv">35</div></div>
+  <div class="cg"><label>Merge sensitivity</label><input type="range" id="mergeT" min="10" max="90" value="57"><div class="cv" id="mtv">57%</div></div>
+  <button class="ab" id="run" disabled>Detect &amp; Count</button>
+  <button class="ab" id="rst">↺ Reset</button>
+  <button class="ab" id="save">⬇ Save</button>
+</div>
+
+<div id="fix-bar">
+  <button class="fb" id="fb-rm">✕ Remove false positive</button>
+  <button class="fb" id="fb-add">+ Add missed pole</button>
+  <button class="fb" id="fb-done" style="display:none">✓ Done</button>
+  <span id="fix-hint">Click a button to fix detection results</span>
+</div>
+
+<div id="stats">
+  <div class="st"><div class="n" id="s-cnt">0</div><div class="l">Poles</div></div>
+  <div class="sdiv"></div>
+  <div class="st"><div class="n" id="s-avg">—</div><div class="l">Avg radius</div></div>
+  <div class="sdiv"></div>
+  <div class="st"><div class="n" id="s-sz">—</div><div class="l">Canvas size</div></div>
+  <div class="smsg" id="s-msg"></div>
+</div>
+
+<div id="res-wrap">
+  <div id="res-lbl">Annotated output</div>
+  <canvas id="res-cv"></canvas>
+</div>
+
+<p class="tip">Upload images/PDFs → arrange on board → crop/erase → Detect & Count → click to fix any false positives</p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+'use strict';
+if(typeof pdfjsLib!=='undefined')
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ─────────── REFS ─────────── */
+const bi       = document.getElementById('bi');
+const runBtn   = document.getElementById('run');
+const saveBtn  = document.getElementById('save');
+const rstBtn   = document.getElementById('rst');
+const statsEl  = document.getElementById('stats');
+const resWrap  = document.getElementById('res-wrap');
+const resCv    = document.getElementById('res-cv');
+const rctx     = resCv.getContext('2d');
+const fixBar   = document.getElementById('fix-bar');
+const fbRm     = document.getElementById('fb-rm');
+const fbAdd    = document.getElementById('fb-add');
+const fbDone   = document.getElementById('fb-done');
+const fixHint  = document.getElementById('fix-hint');
+const resLbl   = document.getElementById('res-lbl');
+const imgList  = document.getElementById('img-list');
+const btnCrop  = document.getElementById('btn-crop');
+const btnErase = document.getElementById('btn-erase');
+const btnUndo  = document.getElementById('btn-undo');
+const eszWrap  = document.getElementById('esz-wrap');
+const eszEl    = document.getElementById('esz');
+const eszVal   = document.getElementById('esz-val');
+const selNm    = document.getElementById('sel-nm');
+const pdfBar   = document.getElementById('pdf-bar');
+const pgEl     = document.getElementById('pg');
+const pgTot    = document.getElementById('pg-tot');
+const pgLoad   = document.getElementById('pg-load');
+
+/* ─────────── STATE ─────────── */
+let tiles      = [];
+let selId      = null;
+let tool       = null;       // 'crop' | 'eraser' | null
+let isErasing  = false;
+let eraserDiv  = null;
+let pdfDoc     = null;
+let zIdx       = 10;
+let poles      = [];
+let avgR       = 12;
+let fixMode    = 'none';    // 'none' | 'rm' | 'add'
+let flatCanvas = null;      // the merged canvas passed to detect
+
+/* ─────────── HELPERS ─────────── */
+function mkC(w,h){ const c=document.createElement('canvas'); c.width=w; c.height=h; return c; }
+
+function thumbUrl(c){
+  const t=mkC(42,32); const tc=t.getContext('2d');
+  const s=Math.min(42/c.width,32/c.height);
+  tc.fillStyle='#fff'; tc.fillRect(0,0,42,32);
+  tc.drawImage(c,(42-c.width*s)/2,(32-c.height*s)/2,c.width*s,c.height*s);
+  return t.toDataURL('image/jpeg',.6);
+}
+
+/* ─────────── SLIDERS ─────────── */
+document.getElementById('threshold').addEventListener('input',e=>document.getElementById('tv').textContent=e.target.value);
+document.getElementById('minR').addEventListener('input',e=>document.getElementById('mrv').textContent=e.target.value);
+document.getElementById('maxR').addEventListener('input',e=>document.getElementById('MRv').textContent=e.target.value);
+document.getElementById('mergeT').addEventListener('input',e=>document.getElementById('mtv').textContent=e.target.value+'%');
+rstBtn.addEventListener('click',()=>{
+  [{id:'threshold',v:60,d:'tv'},{id:'minR',v:7,d:'mrv'},{id:'maxR',v:35,d:'MRv'},{id:'mergeT',v:57,d:'mtv',pct:true}]
+  .forEach(({id,v,d,pct})=>{
+    document.getElementById(id).value=v;
+    document.getElementById(d).textContent=pct?v+'%':String(v);
+  });
+});
+eszEl.addEventListener('input',()=>eszVal.textContent=eszEl.value+'px');
+
+/* ─────────── UPLOAD ─────────── */
+const dz=document.getElementById('dz');
+const fi=document.getElementById('fi');
+const fi2=document.getElementById('fi2');
+dz.addEventListener('click',()=>fi.click());
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');handleFiles(e.dataTransfer.files);});
+fi.addEventListener('change',()=>{handleFiles(fi.files);fi.value='';});
+document.getElementById('btn-more').addEventListener('click',()=>fi2.click());
+fi2.addEventListener('change',()=>{handleFiles(fi2.files);fi2.value='';});
+
+function handleFiles(files){
+  Array.from(files).forEach(f=>{
+    if(f.type==='application/pdf') loadPDF(f);
+    else loadImgFile(f);
+  });
+}
+
+function loadImgFile(file){
+  const url=URL.createObjectURL(file);
+  const img=new Image();
+  img.onload=()=>{
+    const nw=img.naturalWidth||img.width, nh=img.naturalHeight||img.height;
+    const c=mkC(nw,nh);
+    c.getContext('2d').drawImage(img,0,0,nw,nh);
+    addTile(c,file.name);
+    URL.revokeObjectURL(url);
+  };
+  img.src=url;
+}
+
+/* ─────────── PDF ─────────── */
+async function loadPDF(file){
+  try{
+    const ab=await file.arrayBuffer();
+    pdfDoc=await pdfjsLib.getDocument({data:ab}).promise;
+    pgTot.textContent=`of ${pdfDoc.numPages}`;
+    pgEl.max=pdfDoc.numPages; pgEl.value=1;
+    document.getElementById('pg-name').textContent=file.name;
+    pdfBar.style.display='flex';
+    await renderPage(1,file.name);
+  }catch(e){alert('PDF error: '+e.message);}
+}
+async function renderPage(n,fname){
+  const page=await pdfDoc.getPage(n);
+  const vp=page.getViewport({scale:2});
+  const c=mkC(vp.width,vp.height);
+  await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  addTile(c,(fname||'PDF')+' p.'+n);
+}
+pgLoad.addEventListener('click',()=>{
+  if(!pdfDoc)return;
+  const n=Math.max(1,Math.min(pdfDoc.numPages,parseInt(pgEl.value)||1));
+  pgEl.value=n; renderPage(n);
+});
+
+/* ─────────── ADD TILE ─────────── */
+function addTile(src,name){
+  const MAX=360;
+  const sc=Math.min(1,MAX/src.width,270/src.height);
+  const dW=Math.round(src.width*sc), dH=Math.round(src.height*sc);
+  const off=tiles.length*20;
+  const px=Math.max(4,Math.min(off,580-dW));
+  const py=Math.max(4,Math.min(off,500-dH));
+  const id='t'+Date.now()+Math.random().toString(36).slice(2,5);
+  const tile={id,src,name,px,py,dW,dH,undos:[]};
+  tiles.push(tile);
+  buildDOM(tile);
+  sel(id);
+  updateList();
+  runBtn.disabled=false;
+}
+
+/* ─────────── BUILD TILE DOM ─────────── */
+function buildDOM(t){
+  const el=document.createElement('div');
+  el.className='tile'; el.id=t.id;
+  el.style.cssText=`left:${t.px}px;top:${t.py}px;width:${t.dW}px;z-index:${zIdx++}`;
+
+  /* Header */
+  const hdr=document.createElement('div'); hdr.className='tile-hdr';
+  const nm=document.createElement('span'); nm.className='tile-nm'; nm.textContent=t.name; nm.title=t.name;
+  const acts=document.createElement('div'); acts.className='tile-acts';
+  [['✂','Crop',0],['◯','Erase',1],['✕','Remove',2]].forEach(([lb,ti,i])=>{
+    const b=document.createElement('button');
+    b.className='ta'+(i===2?' del':''); b.textContent=lb; b.title=ti;
+    b.addEventListener('mousedown',e=>e.stopPropagation());
+    b.addEventListener('click',e=>{
+      e.stopPropagation(); sel(t.id);
+      if(i===0) setTool('crop');
+      else if(i===1) setTool('eraser');
+      else removeTile(t.id);
+    });
+    acts.appendChild(b);
+  });
+  hdr.appendChild(nm); hdr.appendChild(acts);
+
+  /* Body */
+  const body=document.createElement('div'); body.className='tile-body';
+  body.style.cssText=`width:${t.dW}px;height:${t.dH}px;position:relative;overflow:hidden`;
+
+  /* Display canvas */
+  const dc=mkC(t.src.width,t.src.height);
+  dc.style.cssText=`width:${t.dW}px;height:${t.dH}px;display:block;cursor:default`;
+  dc.getContext('2d').drawImage(t.src,0,0);
+  t.dc=dc;
+
+  /* Crop overlay (inside body, covers it exactly) */
+  const ov=document.createElement('div'); ov.className='crop-ov';
+  const cs=document.createElement('div'); cs.className='crop-sel';
+  ov.appendChild(cs);
+
+  /* Crop buttons (sibling of ov, outside it so never blocked) */
+  const cbtns=document.createElement('div'); cbtns.className='crop-btns';
+  cbtns.innerHTML='<button class="cbx">Cancel</button><button class="cbok">✓ Apply</button>';
+
+  body.appendChild(dc); body.appendChild(ov); body.appendChild(cbtns);
+  t.ov=ov; t.cs=cs; t.cbtns=cbtns;
+
+  /* Resize handle */
+  const rh=document.createElement('div'); rh.className='rz';
+  setupResize(t,rh,el,body);
+
+  el.appendChild(hdr); el.appendChild(body); el.appendChild(rh);
+  el.addEventListener('mousedown',e=>{
+    if(e.target.closest('.ta')||e.target.classList.contains('rz')) return;
+    sel(t.id);
+  });
+  setupDrag(t,el,hdr);
+  setupCrop(t);
+  setupEraser(t);
+  bi.appendChild(el);
+  t.el=el; t.body=body;
+}
+
+function syncDC(t){
+  t.dc.getContext('2d').clearRect(0,0,t.src.width,t.src.height);
+  t.dc.getContext('2d').drawImage(t.src,0,0);
+  updateList();
+}
+
+/* ─────────── DRAG ─────────── */
+function setupDrag(t,el,hdr){
+  let drag=false,ox=0,oy=0;
+  hdr.addEventListener('mousedown',e=>{
+    if(tool==='crop'||tool==='eraser') return;
+    drag=true; sel(t.id);
+    ox=e.clientX-t.px; oy=e.clientY-t.py; e.preventDefault();
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!drag)return;
+    t.px=Math.max(0,e.clientX-ox); t.py=Math.max(0,e.clientY-oy);
+    el.style.left=t.px+'px'; el.style.top=t.py+'px';
+    const need=t.py+t.dH+40;
+    if(need>bi.offsetHeight) bi.style.minHeight=need+'px';
+  });
+  document.addEventListener('mouseup',()=>{drag=false;});
+}
+
+/* ─────────── RESIZE ─────────── */
+function setupResize(t,rh,el,body){
+  let rs=false,sx,sw;
+  rh.addEventListener('mousedown',e=>{e.stopPropagation();e.preventDefault();rs=true;sx=e.clientX;sw=t.dW;});
+  document.addEventListener('mousemove',e=>{
+    if(!rs)return;
+    t.dW=Math.max(80,sw+(e.clientX-sx));
+    t.dH=Math.round(t.dW*t.src.height/t.src.width);
+    el.style.width=t.dW+'px';
+    body.style.width=t.dW+'px'; body.style.height=t.dH+'px';
+    t.dc.style.width=t.dW+'px'; t.dc.style.height=t.dH+'px';
+  });
+  document.addEventListener('mouseup',()=>{rs=false;});
+}
+
+/* ─────────── CROP ─────────── */
+function setupCrop(t){
+  let drag=false; t._cs=null; t._ce=null;
+  t.ov.addEventListener('mousedown',e=>{
+    e.stopPropagation(); e.preventDefault(); drag=true;
+    const r=t.ov.getBoundingClientRect();
+    t._cs={x:e.clientX-r.left,y:e.clientY-r.top};
+    t._ce=null; t.cs.style.display='none'; t.cbtns.style.display='none';
+  });
+  t.ov.addEventListener('mousemove',e=>{
+    if(!drag)return;
+    const r=t.ov.getBoundingClientRect();
+    t._ce={x:Math.max(0,Math.min(r.width,e.clientX-r.left)),y:Math.max(0,Math.min(r.height,e.clientY-r.top))};
+    showSel(t);
+  });
+  t.ov.addEventListener('mouseup',e=>{
+    if(!drag)return; drag=false;
+    const r=t.ov.getBoundingClientRect();
+    t._ce={x:Math.max(0,Math.min(r.width,e.clientX-r.left)),y:Math.max(0,Math.min(r.height,e.clientY-r.top))};
+    showSel(t);
+    if(t._cs&&t._ce&&Math.abs(t._ce.x-t._cs.x)>6&&Math.abs(t._ce.y-t._cs.y)>6)
+      t.cbtns.style.display='flex';
+  });
+  t.cbtns.querySelector('.cbok').addEventListener('click',e=>{e.stopPropagation();applyCrop(t);});
+  t.cbtns.querySelector('.cbx').addEventListener('click',e=>{e.stopPropagation();t._cs=null;t._ce=null;closeCrop(t);setTool(null);});
+}
+
+function showSel(t){
+  if(!t._cs||!t._ce)return;
+  t.cs.style.display='block';
+  t.cs.style.left=Math.min(t._cs.x,t._ce.x)+'px';
+  t.cs.style.top=Math.min(t._cs.y,t._ce.y)+'px';
+  t.cs.style.width=Math.abs(t._ce.x-t._cs.x)+'px';
+  t.cs.style.height=Math.abs(t._ce.y-t._cs.y)+'px';
+}
+
+function applyCrop(t){
+  if(!t._cs||!t._ce)return;
+  const scX=t.src.width/t.dW, scY=t.src.height/t.dH;
+  const x1=Math.max(0,Math.round(Math.min(t._cs.x,t._ce.x)*scX));
+  const y1=Math.max(0,Math.round(Math.min(t._cs.y,t._ce.y)*scY));
+  const cw=Math.min(t.src.width-x1,Math.max(4,Math.round(Math.abs(t._ce.x-t._cs.x)*scX)));
+  const ch=Math.min(t.src.height-y1,Math.max(4,Math.round(Math.abs(t._ce.y-t._cs.y)*scY)));
+  if(cw<4||ch<4)return;
+  saveUndo(t);
+  const cropped=mkC(cw,ch);
+  cropped.getContext('2d').drawImage(t.src,x1,y1,cw,ch,0,0,cw,ch);
+  t.src=cropped;
+  const sc=Math.min(1,360/cw,270/ch);
+  t.dW=Math.round(cw*sc); t.dH=Math.round(ch*sc);
+  t.el.style.width=t.dW+'px';
+  t.body.style.width=t.dW+'px'; t.body.style.height=t.dH+'px';
+  t.dc.width=cw; t.dc.height=ch;
+  t.dc.style.width=t.dW+'px'; t.dc.style.height=t.dH+'px';
+  t.dc.getContext('2d').drawImage(t.src,0,0);
+  t._cs=null; t._ce=null;
+  closeCrop(t); setTool(null); updateList();
+}
+
+function openCrop(t){
+  t.ov.style.display='block'; t.ov.style.pointerEvents='all';
+  t.cs.style.display='none'; t.cbtns.style.display='none';
+  t._cs=null; t._ce=null;
+}
+function closeCrop(t){
+  t.ov.style.display='none'; t.cs.style.display='none'; t.cbtns.style.display='none';
+}
+
+/* ─────────── ERASER ─────────── */
+function setupEraser(t){
+  t.dc.addEventListener('mousemove',e=>{
+    if(tool!=='eraser'||selId!==t.id)return;
+    showEraser(e,t); if(isErasing)doErase(e,t);
+  });
+  t.dc.addEventListener('mousedown',e=>{
+    if(tool!=='eraser'||selId!==t.id)return;
+    e.preventDefault(); e.stopPropagation();
+    saveUndo(t); isErasing=true; doErase(e,t);
+  });
+  t.dc.addEventListener('mouseup',()=>{isErasing=false;});
+  t.dc.addEventListener('mouseleave',()=>{isErasing=false;hideEraser();});
+  t.dc.addEventListener('wheel',e=>{
+    if(tool!=='eraser'||selId!==t.id)return;
+    e.preventDefault();
+    let v=parseInt(eszEl.value)+(e.deltaY<0?8:-8);
+    v=Math.max(10,Math.min(220,v)); eszEl.value=v; eszVal.textContent=v+'px';
+  },{passive:false});
+}
+
+function doErase(e,t){
+  const r=t.dc.getBoundingClientRect();
+  const cx=(e.clientX-r.left)*t.src.width/r.width;
+  const cy=(e.clientY-r.top)*t.src.height/r.height;
+  const rad=parseInt(eszEl.value)/2;
+  const ctx=t.src.getContext('2d');
+  ctx.save(); ctx.globalCompositeOperation='destination-out';
+  ctx.beginPath(); ctx.arc(cx,cy,rad,0,Math.PI*2); ctx.fillStyle='rgba(0,0,0,1)'; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation='destination-over';
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,t.src.width,t.src.height); ctx.restore();
+  t.dc.getContext('2d').clearRect(0,0,t.src.width,t.src.height);
+  t.dc.getContext('2d').drawImage(t.src,0,0);
+}
+
+function showEraser(e,t){
+  if(!eraserDiv){
+    eraserDiv=document.createElement('div');
+    eraserDiv.style.cssText='position:fixed;border-radius:50%;border:2px solid #000;outline:1px solid #fff;background:rgba(255,255,255,.1);pointer-events:none;z-index:9999;transform:translate(-50%,-50%)';
+    document.body.appendChild(eraserDiv);
+  }
+  const r=t.dc.getBoundingClientRect();
+  const scale=r.width/t.src.width;
+  const d=Math.max(4,Math.round(parseInt(eszEl.value)*scale));
+  eraserDiv.style.cssText=eraserDiv.style.cssText.replace(/width:[^;]+/,'width:'+d+'px').replace(/height:[^;]+/,'height:'+d+'px').replace(/left:[^;]+/,'left:'+e.clientX+'px').replace(/top:[^;]+/,'top:'+e.clientY+'px');
+  eraserDiv.style.display='block';
+  eraserDiv.style.width=d+'px'; eraserDiv.style.height=d+'px';
+  eraserDiv.style.left=e.clientX+'px'; eraserDiv.style.top=e.clientY+'px';
+}
+function hideEraser(){ if(eraserDiv) eraserDiv.style.display='none'; }
+
+/* ─────────── UNDO ─────────── */
+function saveUndo(t){
+  const snap=mkC(t.src.width,t.src.height);
+  snap.getContext('2d').drawImage(t.src,0,0);
+  t.undos.push(snap);
+  if(t.undos.length>15) t.undos.shift();
+  btnUndo.disabled=false;
+}
+btnUndo.addEventListener('click',()=>{
+  const t=tiles.find(x=>x.id===selId); if(!t||!t.undos.length)return;
+  const prev=t.undos.pop();
+  t.src=prev; t.dc.width=prev.width; t.dc.height=prev.height;
+  t.dc.getContext('2d').drawImage(prev,0,0);
+  if(!t.undos.length) btnUndo.disabled=true;
+  updateList();
+});
+
+/* ─────────── SELECT / REMOVE ─────────── */
+function sel(id){
+  tiles.forEach(t=>t.el&&t.el.classList.remove('sel'));
+  selId=id;
+  const t=tiles.find(x=>x.id===id); if(!t)return;
+  t.el.classList.add('sel'); t.el.style.zIndex=++zIdx;
+  btnCrop.disabled=false; btnErase.disabled=false;
+  selNm.textContent=t.name;
+}
+function removeTile(id){
+  const t=tiles.find(x=>x.id===id); if(!t)return;
+  t.el.remove(); tiles=tiles.filter(x=>x.id!==id);
+  if(selId===id){ selId=null; btnCrop.disabled=true; btnErase.disabled=true; selNm.textContent=''; }
+  if(!tiles.length) runBtn.disabled=true;
+  updateList();
+}
+function updateList(){
+  imgList.innerHTML='';
+  document.getElementById('img-cnt').textContent=`(${tiles.length})`;
+  tiles.forEach(t=>{
+    const d=document.createElement('div'); d.className='ii';
+    const img=document.createElement('img'); img.src=thumbUrl(t.src);
+    const info=document.createElement('div'); info.className='ii-info';
+    info.innerHTML=`<div class="ii-name" title="${t.name}">${t.name}</div><div class="ii-sz">${t.src.width}×${t.src.height}</div>`;
+    const del=document.createElement('button'); del.className='ii-del'; del.textContent='✕';
+    del.addEventListener('click',e=>{e.stopPropagation();removeTile(t.id);});
+    d.appendChild(img); d.appendChild(info); d.appendChild(del);
+    d.addEventListener('click',()=>sel(t.id));
+    imgList.appendChild(d);
+  });
+}
+
+/* ─────────── TOOL SWITCH ─────────── */
+function setTool(t){
+  tool=t;
+  btnCrop.classList.toggle('on',t==='crop');
+  btnErase.classList.toggle('on',t==='eraser');
+  eszWrap.style.display=t==='eraser'?'flex':'none';
+  if(t!=='eraser') hideEraser();
+  tiles.forEach(x=>closeCrop(x));
+  const tile=tiles.find(x=>x.id===selId);
+  if(t==='crop'&&tile) openCrop(tile);
+  tiles.forEach(x=>{ if(x.dc) x.dc.style.cursor=(t==='eraser'&&selId===x.id)?'none':'default'; });
+}
+btnCrop.addEventListener('click',()=>setTool(tool==='crop'?null:'crop'));
+btnErase.addEventListener('click',()=>setTool(tool==='eraser'?null:'eraser'));
+
+document.getElementById('btn-clr').addEventListener('click',()=>{
+  tiles.forEach(t=>t.el&&t.el.remove()); tiles=[];
+  selId=null; btnCrop.disabled=true; btnErase.disabled=true; runBtn.disabled=true;
+  selNm.textContent=''; updateList();
+  statsEl.style.display='none'; resWrap.style.display='none';
+  fixBar.style.display='none'; saveBtn.style.display='none';
+  bi.style.minHeight='';
+});
+
+/* ─────────── DETECT ─────────── */
+runBtn.addEventListener('click',()=>{
+  if(!tiles.length) return;
+  setTool(null);
+  runBtn.textContent='Detecting…'; runBtn.disabled=true;
+  setTimeout(()=>{
+    try{ flatten(); }
+    catch(err){ alert('Error: '+err.message); console.error(err); }
+    runBtn.textContent='Detect & Count'; runBtn.disabled=false;
+  },30);
+});
+
+function flatten(){
+  /* Use each tile's FULL RES src canvas.
+     Scale factor: map board display px -> source px for each tile.
+     We build the merged canvas at source resolution so detection
+     runs on full-quality pixels and the result looks sharp. */
+
+  // Find the average scale factor across tiles (src px per display px)
+  let totalScale=0;
+  tiles.forEach(t=>{ totalScale+=t.src.width/t.dW; });
+  const RS=totalScale/tiles.length;  // src-px per board-px
+
+  let x0=Infinity,y0=Infinity,x1=0,y1=0;
+  tiles.forEach(t=>{
+    x0=Math.min(x0,t.px); y0=Math.min(y0,t.py);
+    x1=Math.max(x1,t.px+t.dW); y1=Math.max(y1,t.py+t.dH);
+  });
+
+  // Cap total canvas to 6000px to avoid memory issues
+  let scale=RS;
+  const rawW=(x1-x0)*RS, rawH=(y1-y0)*RS;
+  if(rawW>6000||rawH>6000) scale=Math.min(6000/rawW,6000/rawH)*RS;
+
+  const bW=Math.max(1,Math.round((x1-x0)*scale));
+  const bH=Math.max(1,Math.round((y1-y0)*scale));
+  const big=mkC(bW,bH);
+  const bc=big.getContext('2d');
+  bc.fillStyle='#ffffff'; bc.fillRect(0,0,bW,bH);
+
+  tiles.forEach(t=>{
+    // Draw each tile's full-res src scaled by `scale`
+    const dx=Math.round((t.px-x0)*scale);
+    const dy=Math.round((t.py-y0)*scale);
+    const dw=Math.max(1,Math.round(t.dW*scale));
+    const dh=Math.max(1,Math.round(t.dH*scale));
+    bc.drawImage(t.src, 0,0, t.src.width,t.src.height, dx,dy, dw,dh);
+  });
+
+  flatCanvas=big;
+  detect(big);
+}
+
+function detect(src){
+  const threshold = +document.getElementById('threshold').value;
+  const minR      = +document.getElementById('minR').value;
+  const maxR      = +document.getElementById('maxR').value;
+  const MERGE_T   = document.getElementById('mergeT').value / 100;
+  const CIRC_MIN  = 0.18;
+  const W=src.width, H=src.height;
+
+  const raw=src.getContext('2d').getImageData(0,0,W,H).data;
+  const mask=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++)
+    mask[i]=(0.299*raw[i*4]+0.587*raw[i*4+1]+0.114*raw[i*4+2])<threshold?1:0;
+
+  const labels=new Int32Array(W*H).fill(-1);
+  let lid=0; const blobs=[];
+  for(let y=0;y<H;y++){
+    for(let x=0;x<W;x++){
+      const idx=y*W+x; if(!mask[idx]||labels[idx]!==-1)continue;
+      const q=[idx]; labels[idx]=lid; const px=[]; let hd=0;
+      while(hd<q.length){
+        const cur=q[hd++]; px.push(cur);
+        const cx=cur%W, cy=(cur/W)|0;
+        for(const n of[cy>0?cur-W:-1,cy<H-1?cur+W:-1,cx>0?cur-1:-1,cx<W-1?cur+1:-1])
+          if(n>=0&&mask[n]&&labels[n]===-1){labels[n]=lid;q.push(n);}
+      }
+      let x0b=W,y0b=H,x1b=0,y1b=0,sx=0,sy=0;
+      for(const p of px){const bx=p%W,by=(p/W)|0;if(bx<x0b)x0b=bx;if(bx>x1b)x1b=bx;if(by<y0b)y0b=by;if(by>y1b)y1b=by;sx+=bx;sy+=by;}
+      const r=Math.max(x1b-x0b,y1b-y0b)/2;
+      if(r>=minR&&r<=maxR&&px.length/(Math.PI*r*r+0.001)>CIRC_MIN)
+        blobs.push({cx:sx/px.length,cy:sy/px.length,r});
+      lid++;
+    }
+  }
+
+  const used=new Array(blobs.length).fill(false); const merged=[];
+  for(let i=0;i<blobs.length;i++){
+    if(used[i])continue;
+    let gx=blobs[i].cx,gy=blobs[i].cy,gr=blobs[i].r,cnt=1;
+    for(let j=i+1;j<blobs.length;j++){
+      if(used[j])continue;
+      const dx=blobs[i].cx-blobs[j].cx,dy=blobs[i].cy-blobs[j].cy;
+      if(Math.sqrt(dx*dx+dy*dy)<(blobs[i].r+blobs[j].r)*MERGE_T){
+        gx+=blobs[j].cx;gy+=blobs[j].cy;gr=Math.max(gr,blobs[j].r);used[j]=true;cnt++;
+      }
+    }
+    merged.push({cx:gx/cnt,cy:gy/cnt,r:gr});
+  }
+
+  poles=merged;
+  avgR=poles.length?poles.reduce((s,p)=>s+p.r,0)/poles.length:12;
+  setFixMode('none');
+  drawResult();
+
+  statsEl.style.display='flex';
+  resWrap.style.display='block';
+  fixBar.style.display='flex';
+  saveBtn.style.display='block';
+  resWrap.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+/* ─────────── DRAW RESULT ─────────── */
+function drawResult(){
+  if(!flatCanvas)return;
+  const W=flatCanvas.width, H=flatCanvas.height;
+  resCv.width=W; resCv.height=H;
+  rctx.drawImage(flatCanvas,0,0);
+
+  const lw=Math.max(2,W/600);
+  poles.forEach((p,i)=>{
+    const pad=p.r*1.55;
+    rctx.beginPath();rctx.arc(p.cx,p.cy,pad,0,Math.PI*2);rctx.fillStyle='rgba(26,79,214,.20)';rctx.fill();
+    rctx.beginPath();rctx.arc(p.cx,p.cy,pad,0,Math.PI*2);rctx.strokeStyle='#1a4fd6';rctx.lineWidth=lw;rctx.stroke();
+    const fs=Math.max(10,Math.min(20,pad*.95));
+    rctx.font=`bold ${fs}px Space Mono,monospace`;
+    rctx.fillStyle='#fff';rctx.textAlign='center';rctx.textBaseline='middle';
+    rctx.fillText(i+1,p.cx,p.cy);
+  });
+
+  document.getElementById('s-cnt').textContent=poles.length;
+  document.getElementById('s-avg').textContent=poles.length?Math.round(poles.reduce((s,p)=>s+p.r,0)/poles.length):0;
+  document.getElementById('s-sz').textContent=W+'×'+H;
+  document.getElementById('s-msg').textContent='✓ '+poles.length+' poles';
+}
+
+/* ─────────── FIX MODE ─────────── */
+function setFixMode(mode){
+  fixMode=mode;
+  fbRm.className='fb'+(mode==='rm'?' rm':'');
+  fbAdd.className='fb'+(mode==='add'?' ad':'');
+  fbDone.style.display=mode!=='none'?'block':'none';
+  resCv.className=mode==='rm'?'rm':mode==='add'?'ad':'';
+  const hints={none:'Click a button to fix detection results',rm:'🔴 Click a numbered marker to remove it',add:'🟢 Click where a missed pole is'};
+  const lbls={none:'Annotated output',rm:'Remove mode — click a marker to delete it',add:'Add mode — click to place a new pole'};
+  fixHint.textContent=hints[mode];
+  resLbl.textContent=lbls[mode];
+}
+fbRm.addEventListener('click',()=>setFixMode(fixMode==='rm'?'none':'rm'));
+fbAdd.addEventListener('click',()=>setFixMode(fixMode==='add'?'none':'add'));
+fbDone.addEventListener('click',()=>setFixMode('none'));
+
+resCv.addEventListener('click',e=>{
+  if(fixMode==='none')return;
+  const r=resCv.getBoundingClientRect();
+  const cx=(e.clientX-r.left)*resCv.width/r.width;
+  const cy=(e.clientY-r.top)*resCv.height/r.height;
+  if(fixMode==='rm'){
+    let best=-1,bestD=Infinity;
+    poles.forEach((p,i)=>{
+      const d=Math.sqrt((p.cx-cx)**2+(p.cy-cy)**2);
+      if(d<p.r*1.55+12&&d<bestD){bestD=d;best=i;}
+    });
+    if(best>=0){poles.splice(best,1);drawResult();}
+  } else {
+    poles.push({cx,cy,r:avgR}); drawResult();
+  }
+});
+
+/* ─────────── SAVE ─────────── */
+saveBtn.addEventListener('click',()=>{
+  const a=document.createElement('a'); a.download='poles_annotated.png';
+  a.href=resCv.toDataURL('image/png'); a.click();
+});
+
+document.addEventListener('mouseleave',hideEraser);
+</script>
+</body>
+</html>

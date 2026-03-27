@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Pole Counter — LV Network</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0f14;--surf:#161a22;--surf2:#1e2330;--bord:#2a3040;
+  --acc:#1a4fd6;--accb:#3b6ef8;--text:#e8eaf0;--mut:#6b7280;--grn:#22c55e;
+  --mono:'Space Mono',monospace;--disp:'Syne',sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--disp);display:flex;flex-direction:column;align-items:center;padding:20px 14px;min-height:100vh}
+header{width:100%;max-width:1100px;margin-bottom:14px;border-bottom:1px solid var(--bord);padding-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:6px}
+header h1{font-size:22px;font-weight:800;letter-spacing:-.5px}
+header h1 span{color:var(--accb)}
+header p{font-size:11px;color:var(--mut);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px}
+.upload-zone{width:100%;max-width:1100px;border:1.5px dashed var(--bord);border-radius:10px;padding:18px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;background:var(--surf);margin-bottom:10px}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accb);background:#1a2035}
+.upload-zone p{color:var(--mut);font-size:13px;font-family:var(--mono)}
+.upload-zone p strong{color:var(--text)}
+#fi{display:none}
+#pdf-bar{display:none;width:100%;max-width:1100px;background:var(--surf);border:1px solid var(--bord);border-radius:8px;padding:8px 14px;margin-bottom:10px;align-items:center;gap:10px;flex-wrap:wrap}
+#pdf-bar label,#pdf-bar span{font-size:11px;font-family:var(--mono);color:var(--mut)}
+#pdf-bar input[type=number]{background:var(--surf2);border:1px solid var(--bord);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:13px;padding:3px 8px;width:58px}
+.tbar{width:100%;max-width:1100px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.tb{border:1.5px solid var(--bord);background:var(--surf);color:var(--mut);border-radius:7px;padding:6px 12px;font-family:var(--disp);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap}
+.tb:hover{border-color:var(--accb);color:var(--text)}
+.tb.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tb:disabled{opacity:.3;cursor:not-allowed;pointer-events:none}
+.tsep{width:1px;height:24px;background:var(--bord);margin:0 2px}
+#esz-wrap{display:none;align-items:center;gap:6px}
+#esz-wrap label{font-size:10px;color:var(--mut);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px}
+#esz{accent-color:var(--accb);width:80px}
+#esz-val{font-size:11px;font-family:var(--mono);color:var(--accb);min-width:28px}
+#board-row{width:100%;max-width:1100px;display:flex;gap:10px;margin-bottom:12px}
+#board-wrap{flex:1;min-width:0}
+#board-lbl{font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px}
+#board{position:relative;width:100%;height:540px;background:#070910;border:1px solid var(--bord);border-radius:10px;overflow:auto}
+#bi{position:relative;min-width:100%;min-height:540px}
+#bi::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:40px 40px;pointer-events:none}
+.tile{position:absolute;border:2px solid var(--bord);border-radius:6px;user-select:none;cursor:grab}
+.tile.sel{border-color:var(--accb)!important}
+.tile:active{cursor:grabbing}
+.tile-body{position:relative;overflow:hidden}
+.tile-body canvas{display:block}
+.rz{position:absolute;bottom:0;right:0;width:16px;height:16px;cursor:se-resize;z-index:5}
+.rz::after{content:'';position:absolute;bottom:3px;right:3px;width:8px;height:8px;border-right:2px solid rgba(255,255,255,.3);border-bottom:2px solid rgba(255,255,255,.3)}
+.crop-ov{position:absolute;inset:0;display:none;cursor:crosshair;z-index:15}
+.crop-sel{position:absolute;pointer-events:none;display:none;border:2px solid #000;outline:1px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.45)}
+.crop-btns{position:absolute;bottom:6px;right:6px;display:none;gap:5px;z-index:20}
+.crop-btns button{border:none;border-radius:5px;padding:5px 12px;font-family:var(--disp);font-weight:600;font-size:12px;cursor:pointer}
+.cbok{background:var(--acc);color:#fff}.cbx{background:#2a3040;color:var(--mut)}
+#img-panel{width:170px;flex-shrink:0;display:flex;flex-direction:column;gap:5px}
+#img-panel label{font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+#img-list{display:flex;flex-direction:column;gap:4px;overflow-y:auto;max-height:490px}
+.ii{display:flex;align-items:center;gap:6px;background:var(--surf);border:1px solid var(--bord);border-radius:7px;padding:5px 6px;cursor:pointer}
+.ii:hover{border-color:var(--accb)}
+.ii img{width:42px;height:32px;object-fit:cover;border-radius:3px;flex-shrink:0}
+.ii-info{flex:1;min-width:0}
+.ii-name{font-size:10px;font-family:var(--mono);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ii-sz{font-size:9px;color:var(--mut);font-family:var(--mono)}
+.ii-del{border:none;background:none;color:var(--mut);font-size:11px;cursor:pointer;padding:2px 4px;border-radius:3px}
+.ii-del:hover{background:#3d1a1a;color:#f87171}
+.det{width:100%;max-width:1100px;display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto auto auto;gap:9px;margin-bottom:10px;align-items:end}
+.cg label{display:block;font-size:10px;color:var(--mut);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.cg input[type=range]{width:100%;accent-color:var(--accb)}
+.cg .cv{font-size:11px;font-family:var(--mono);color:var(--accb);margin-top:3px}
+.ab{border:none;border-radius:7px;padding:8px 14px;font-family:var(--disp);font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap;height:40px}
+#run{background:var(--acc);color:#fff}#run:hover{background:var(--accb)}
+#run:disabled{background:var(--bord);color:var(--mut);cursor:not-allowed}
+#save{background:#163a20;color:#4ade80;display:none}#save:hover{background:#1e5530}
+#rst{background:var(--surf2);color:var(--mut)}#rst:hover{background:#333d52;color:var(--text)}
+
+/* Fix / edit bar */
+#fix-bar{width:100%;max-width:1100px;display:none;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.fb{border:1.5px solid var(--bord);background:var(--surf);color:var(--mut);border-radius:8px;padding:7px 14px;font-family:var(--disp);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s}
+.fb:hover{border-color:var(--accb);color:var(--text)}
+.fb.rm{background:#3d1a1a;border-color:#f87171;color:#f87171}
+.fb.ad{background:#163a20;border-color:#4ade80;color:#4ade80}
+#fix-hint{font-size:11px;font-family:var(--mono);color:var(--mut);margin-left:4px}
+/* Pole type selector in add mode */
+#type-sel-wrap{display:none;align-items:center;gap:8px;flex-wrap:wrap}
+#type-sel-wrap label{font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+.type-btn{border:1.5px solid var(--bord);background:var(--surf);border-radius:6px;padding:4px 10px;font-family:var(--mono);font-size:11px;cursor:pointer;color:var(--mut);transition:all .15s}
+.type-btn:hover{color:var(--text)}
+.type-btn.sel-type{color:#fff;border-color:currentColor}
+#pole-sz-row{display:none;align-items:center;gap:7px}
+#pole-sz-row label{font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+#pole-sz{accent-color:var(--accb);width:80px}
+#pole-sz-val{font-size:11px;font-family:var(--mono);color:var(--accb);min-width:28px}
+
+/* Results layout */
+#results-row{width:100%;max-width:1100px;display:none;gap:12px;margin-bottom:12px}
+#res-wrap{flex:1;min-width:0;background:#070910;border:1px solid var(--bord);border-radius:8px;overflow:hidden;position:relative}
+#res-cv{display:block;width:100%;height:auto;cursor:pointer}
+#res-cv.rm{cursor:crosshair}
+#res-cv.ad{cursor:crosshair}
+#res-lbl{position:absolute;top:8px;left:8px;background:rgba(7,9,16,.9);border:1px solid var(--bord);border-radius:5px;padding:3px 9px;font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px;pointer-events:none}
+
+/* Count table */
+#count-panel{width:220px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+#count-panel h3{font-size:12px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+.ct-row{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--surf);border:1px solid var(--bord);border-radius:7px}
+.ct-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.ct-name{flex:1;font-size:11px;font-family:var(--mono);color:var(--text)}
+.ct-num{font-size:16px;font-weight:800;font-family:var(--mono);color:var(--accb)}
+.ct-total{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--surf2);border:1px solid var(--bord);border-radius:7px;margin-top:2px}
+.ct-total span{font-size:11px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+.ct-total strong{font-size:20px;font-weight:800;font-family:var(--mono);color:var(--text)}
+
+/* Legend */
+#legend{width:100%;max-width:1100px;display:none;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:10px 14px;background:var(--surf);border:1px solid var(--bord);border-radius:8px}
+.leg-item{display:flex;align-items:center;gap:6px;font-size:11px;font-family:var(--mono);color:var(--mut)}
+.leg-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+
+/* Pole style selector */
+#pole-style-bar{width:100%;max-width:1100px;display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:10px 14px;background:var(--surf);border:1px solid var(--bord);border-radius:8px;flex-wrap:wrap}
+#pole-style-bar label{font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px;white-space:nowrap}
+.ps-btn{border:1.5px solid var(--bord);background:var(--surf2);color:var(--mut);border-radius:8px;padding:7px 14px;font-family:var(--disp);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:7px}
+.ps-btn:hover{border-color:var(--accb);color:var(--text)}
+.ps-btn.ps-on{background:var(--acc);border-color:var(--accb);color:#fff}
+.ps-icon{width:18px;height:18px;border-radius:50%;flex-shrink:0;display:inline-block}
+.tip{margin-top:10px;font-size:11px;font-family:var(--mono);color:var(--mut);text-align:center;width:100%;max-width:1100px}
+/* Right-click context menu */
+#ctx-menu{position:fixed;display:none;background:var(--surf);border:1px solid var(--bord);border-radius:9px;padding:6px;z-index:9999;min-width:160px;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+#ctx-menu .ctx-title{font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px;padding:4px 10px 6px;border-bottom:1px solid var(--bord);margin-bottom:4px}
+.ctx-item{display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:12px;font-family:var(--mono);color:var(--text);transition:background .12s}
+.ctx-item:hover{background:var(--surf2)}
+.ctx-dot{width:13px;height:13px;border-radius:50%;flex-shrink:0}
+
+/* Distance OCR panel */
+#dist-panel{width:100%;max-width:1100px;display:none;background:var(--surf);border:1px solid var(--bord);border-radius:10px;padding:14px 16px;margin-bottom:12px;gap:12px;flex-direction:column}
+#dist-panel h3{font-size:12px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px}
+#dist-btn{border:none;border-radius:7px;padding:8px 16px;font-family:var(--disp);font-weight:600;font-size:13px;cursor:pointer;background:#1a3a5c;color:#60a5fa;white-space:nowrap;align-self:flex-start}
+#dist-btn:hover{background:#1e4a7a}
+#dist-btn:disabled{opacity:.4;cursor:not-allowed}
+#dist-status{font-size:11px;font-family:var(--mono);color:var(--mut);min-height:16px}
+#dist-results{display:none;gap:8px;flex-direction:column}
+#dist-numbers{display:flex;flex-wrap:wrap;gap:6px}
+.dist-chip{background:var(--surf2);border:1px solid var(--bord);border-radius:5px;padding:3px 9px;font-size:11px;font-family:var(--mono);color:var(--text)}
+.dist-chip.hi{border-color:#60a5fa44;background:#1a3a5c}
+#dist-total-row{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#0d1f3a;border:1px solid #1e3a5c;border-radius:7px}
+#dist-total-row span{font-size:11px;font-family:var(--mono);color:#60a5fa;text-transform:uppercase;letter-spacing:1px}
+#dist-total-row strong{font-size:22px;font-weight:800;font-family:var(--mono);color:#93c5fd}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Pole <span>Counter</span></h1><p style="margin-top:2px">LV Network — Detection & Classification</p></div>
+  <p>Tema Region · North District</p>
+</header>
+
+<div class="upload-zone" id="dz">
+  <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" style="margin-bottom:5px;opacity:.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+  <p><strong>Click to upload</strong> or drag & drop — JPG · PNG · PDF · multiple files OK</p>
+  <input type="file" id="fi" accept="image/*,.pdf" multiple>
+</div>
+
+<div id="pdf-bar">
+  <label>PDF page:</label><input type="number" id="pg" min="1" value="1"><span id="pg-tot"></span>
+  <button class="tb" id="pg-load">Load page</button><span id="pg-name" style="color:var(--mut)"></span>
+</div>
+
+<div class="tbar">
+  <button class="tb" id="btn-crop" disabled>✂ Crop</button>
+  <button class="tb" id="btn-erase" disabled>◯ Eraser</button>
+  <div id="esz-wrap">
+    <label>Size</label><input type="range" id="esz" min="4" max="120" value="20"><span id="esz-val">20px</span>
+  </div>
+  <div class="tsep"></div>
+  <button class="tb" id="btn-undo" disabled>↩ Undo</button>
+  <button class="tb" id="btn-remove-tile" disabled>✕ Remove</button>
+  <div class="tsep"></div>
+  <button class="tb" id="btn-more">+ Add more</button>
+  <input type="file" id="fi2" accept="image/*,.pdf" multiple style="display:none">
+  <div class="tsep"></div>
+  <button class="tb" id="btn-clr" style="color:#f87171;border-color:#3d1a1a">✕ Clear board</button>
+  <span id="sel-nm" style="font-size:11px;font-family:var(--mono);color:var(--accb);margin-left:4px"></span>
+</div>
+
+<div id="board-row">
+  <div id="board-wrap">
+    <div id="board-lbl">Drag tiles to arrange freely · crop/erase to clean up</div>
+    <div id="board"><div id="bi"></div></div>
+  </div>
+  <div id="img-panel">
+    <label>Images <span id="img-cnt" style="color:var(--accb)"></span></label>
+    <div id="img-list"></div>
+  </div>
+</div>
+
+<!-- Pole style selector -->
+<div id="pole-style-bar">
+  <label>Pole style on this map:</label>
+  <button class="ps-btn ps-on" data-style="dark">
+    <span class="ps-icon" style="background:#222;border:2px solid #555"></span>Solid black dot
+  </button>
+  <button class="ps-btn" data-style="green-ring">
+    <span class="ps-icon" style="background:#fff;border:2.5px solid #22c55e"></span>Green outline, white inside
+  </button>
+  <button class="ps-btn" data-style="black-ring">
+    <span class="ps-icon" style="background:#fff;border:2.5px solid #333"></span>Black outline, white inside
+  </button>
+</div>
+
+<div class="det">
+  <div class="cg"><label>Dark threshold</label><input type="range" id="threshold" min="10" max="180" value="80"><div class="cv" id="tv">80</div></div>
+  <div class="cg"><label>Min radius (px)</label><input type="range" id="minR" min="2" max="30" value="5"><div class="cv" id="mrv">5</div></div>
+  <div class="cg"><label>Max radius (px)</label><input type="range" id="maxR" min="10" max="80" value="28"><div class="cv" id="MRv">28</div></div>
+  <div class="cg"><label>Merge sensitivity</label><input type="range" id="mergeT" min="10" max="90" value="70"><div class="cv" id="mtv">70%</div></div>
+  <button class="ab" id="run" disabled>Detect &amp; Classify</button>
+  <button class="ab" id="rst">↺ Reset</button>
+  <button class="ab" id="save">⬇ Save</button>
+</div>
+
+<!-- Legend -->
+<div id="legend">
+  <div class="leg-item"><div class="leg-dot" style="background:#E24B4A"></div>Terminal</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#FF6B00;box-shadow:0 0 0 2px #fff,0 0 0 4px #FF6B00"></div>Heavy angle</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#1D9E75"></div>Intermediate</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#7F77DD"></div>T-off</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#D4537E"></div>4-way</div>
+</div>
+
+<!-- Fix bar — hidden, replaced by left/right click directly on canvas -->
+<div id="fix-bar" style="display:none!important">
+  <button class="fb" id="fb-rm"></button>
+  <button class="fb" id="fb-add"></button>
+  <button class="fb" id="fb-done"></button>
+  <div id="type-sel-wrap"></div>
+  <div id="pole-sz-row">
+    <input type="range" id="pole-sz" min="4" max="40" value="12" style="display:none">
+    <span id="pole-sz-val"></span>
+  </div>
+  <span id="fix-hint"></span>
+</div>
+
+<!-- Right-click context menu — must exist before script builds items -->
+<div id="ctx-menu">
+  <div class="ctx-title">Insert pole as…</div>
+</div>
+
+<!-- Results: map + table side by side -->
+<div id="results-row">
+  <div id="res-wrap">
+    <div id="res-lbl">Annotated output</div>
+    <canvas id="res-cv"></canvas>
+  </div>
+  <div id="count-panel">
+    <h3>Pole summary</h3>
+    <div id="ct-rows"></div>
+    <div class="ct-total"><span>Total poles</span><strong id="ct-total-num">0</strong></div>
+
+  </div>
+</div>
+
+<!-- Distance OCR panel -->
+<div id="dist-panel">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+    <div>
+      <h3>📏 Distance Scan</h3>
+      <div id="dist-status">Enter your Anthropic API key below, then click Scan</div>
+    </div>
+    <button id="dist-btn">🔍 Scan distances</button>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px">
+    <label style="font-size:10px;font-family:var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1px;white-space:nowrap">API Key</label>
+    <input id="api-key-input" type="password" placeholder="sk-ant-..." autocomplete="off"
+      style="flex:1;min-width:220px;background:var(--surf2);border:1px solid var(--bord);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:12px;padding:5px 10px;outline:none">
+    <span style="font-size:10px;font-family:var(--mono);color:var(--mut)">Key stays in your browser only</span>
+  </div>
+  <div id="dist-results">
+    <div id="dist-numbers"></div>
+    <div id="dist-total-row">
+      <span>Total distance</span>
+      <strong><span id="dist-total">0</span> m</strong>
+    </div>
+  </div>
+</div>
+
+<p class="tip">Upload maps → arrange → Detect & Classify · Left-click a pole to remove it · Right-click to insert a new one</p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+'use strict';
+if(typeof pdfjsLib!=='undefined')
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ── POLE TYPE CONFIG ── */
+const TYPES = {
+  'TERMINAL':    {color:'#E24B4A', label:'Terminal'},
+  'HEAVY ANGLE': {color:'#FF6B00', label:'Heavy angle'},
+  'INTERMEDIATE':{color:'#1D9E75', label:'Intermediate'},
+  'T-OFF':       {color:'#7F77DD', label:'T-off'},
+  '4-WAY':       {color:'#D4537E', label:'4-way'},
+};
+const TYPE_ORDER = ['TERMINAL','4-WAY','T-OFF','HEAVY ANGLE','INTERMEDIATE'];
+
+/* ── DOM REFS ── */
+const bi=document.getElementById('bi'), board=document.getElementById('board');
+const runBtn=document.getElementById('run'), saveBtn=document.getElementById('save'), rstBtn=document.getElementById('rst');
+const resCv=document.getElementById('res-cv'), rctx=resCv.getContext('2d');
+const fixBar=document.getElementById('fix-bar'), resWrap=document.getElementById('res-wrap');
+const resultsRow=document.getElementById('results-row'), legendEl=document.getElementById('legend');
+const fbRm=document.getElementById('fb-rm'), fbAdd=document.getElementById('fb-add'), fbDone=document.getElementById('fb-done');
+const fixHint=document.getElementById('fix-hint'), resLbl=document.getElementById('res-lbl');
+const imgList=document.getElementById('img-list'), btnCrop=document.getElementById('btn-crop');
+const btnErase=document.getElementById('btn-erase'), btnUndo=document.getElementById('btn-undo');
+const eszWrap=document.getElementById('esz-wrap'), eszEl=document.getElementById('esz'), eszVal=document.getElementById('esz-val');
+const selNm=document.getElementById('sel-nm'), pdfBar=document.getElementById('pdf-bar');
+const pgEl=document.getElementById('pg'), pgTot=document.getElementById('pg-tot'), pgLoad=document.getElementById('pg-load');
+const typeSel=document.getElementById('type-sel-wrap'), poleSzRow=document.getElementById('pole-sz-row');
+
+/* ── STATE ── */
+let tiles=[],selId=null,tool=null,isErasing=false,eraserDiv=null,pdfDoc=null,zIdx=10;
+let poles=[],segments=[],poleStyle='dark',avgR=12,fixMode='none',flatCanvas=null,selectedAddType='TERMINAL';
+let distItems=[];
+
+/* ── POLE STYLE SELECTOR ── */
+document.querySelectorAll('.ps-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.ps-btn').forEach(b=>b.classList.remove('ps-on'));
+    btn.classList.add('ps-on');
+    poleStyle=btn.dataset.style;
+  });
+});
+
+/* ── SLIDERS ── */
+document.getElementById('threshold').addEventListener('input',e=>document.getElementById('tv').textContent=e.target.value);
+document.getElementById('minR').addEventListener('input',e=>document.getElementById('mrv').textContent=e.target.value);
+document.getElementById('maxR').addEventListener('input',e=>document.getElementById('MRv').textContent=e.target.value);
+document.getElementById('mergeT').addEventListener('input',e=>document.getElementById('mtv').textContent=e.target.value+'%');
+rstBtn.addEventListener('click',()=>{
+  [{id:'threshold',v:80,d:'tv'},{id:'minR',v:5,d:'mrv'},{id:'maxR',v:28,d:'MRv'},{id:'mergeT',v:70,d:'mtv',pct:true}]
+  .forEach(({id,v,d,pct})=>{document.getElementById(id).value=v;document.getElementById(d).textContent=pct?v+'%':String(v);});
+});
+eszEl.addEventListener('input',()=>eszVal.textContent=eszEl.value+'px');
+document.getElementById('pole-sz').addEventListener('input',e=>{document.getElementById('pole-sz-val').textContent=e.target.value+'px';});
+
+/* ── TYPE BUTTONS ── */
+document.querySelectorAll('.type-btn').forEach(btn=>{
+  const t=btn.dataset.type;
+  btn.style.borderColor=TYPES[t].color; btn.style.color=TYPES[t].color;
+  btn.addEventListener('click',()=>{
+    selectedAddType=t;
+    document.querySelectorAll('.type-btn').forEach(b=>b.classList.remove('sel-type'));
+    btn.classList.add('sel-type');
+    btn.style.background=TYPES[t].color+'33';
+  });
+});
+
+/* ── UPLOAD ── */
+const dz=document.getElementById('dz'),fi=document.getElementById('fi'),fi2=document.getElementById('fi2');
+dz.addEventListener('click',()=>fi.click());
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');handleFiles(e.dataTransfer.files);});
+fi.addEventListener('change',()=>{handleFiles(fi.files);fi.value='';});
+document.getElementById('btn-more').addEventListener('click',()=>fi2.click());
+fi2.addEventListener('change',()=>{handleFiles(fi2.files);fi2.value='';});
+function handleFiles(files){Array.from(files).forEach(f=>{if(f.type==='application/pdf')loadPDF(f);else loadImgFile(f);});}
+function loadImgFile(file){
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{const nw=img.naturalWidth||img.width,nh=img.naturalHeight||img.height;const c=mkC(nw,nh);c.getContext('2d').drawImage(img,0,0,nw,nh);addTile(c,file.name);URL.revokeObjectURL(url);};
+  img.src=url;
+}
+async function loadPDF(file){
+  try{const ab=await file.arrayBuffer();pdfDoc=await pdfjsLib.getDocument({data:ab}).promise;
+    pgTot.textContent=`of ${pdfDoc.numPages}`;pgEl.max=pdfDoc.numPages;pgEl.value=1;
+    document.getElementById('pg-name').textContent=file.name;pdfBar.style.display='flex';
+    await renderPage(1,file.name);}catch(e){alert('PDF error: '+e.message);}
+}
+async function renderPage(n,fname){
+  const page=await pdfDoc.getPage(n),vp=page.getViewport({scale:2});
+  const c=mkC(vp.width,vp.height);await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  addTile(c,(fname||'PDF')+' p.'+n);
+}
+pgLoad.addEventListener('click',()=>{if(!pdfDoc)return;const n=Math.max(1,Math.min(pdfDoc.numPages,parseInt(pgEl.value)||1));pgEl.value=n;renderPage(n);});
+
+/* ── HELPERS ── */
+function mkC(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function thumbUrl(c){const t=mkC(42,32),tc=t.getContext('2d'),s=Math.min(42/c.width,32/c.height);tc.fillStyle='#fff';tc.fillRect(0,0,42,32);tc.drawImage(c,(42-c.width*s)/2,(32-c.height*s)/2,c.width*s,c.height*s);return t.toDataURL('image/jpeg',.6);}
+
+/* ── ADD TILE ── */
+function addTile(src,name){
+  const sc=Math.min(1,360/src.width,270/src.height);
+  const dW=Math.round(src.width*sc),dH=Math.round(src.height*sc);
+  const off=tiles.length*20,px=Math.max(4,Math.min(off,580-dW)),py=Math.max(4,Math.min(off,500-dH));
+  const id='t'+Date.now()+Math.random().toString(36).slice(2,5);
+  const tile={id,src,name,px,py,dW,dH,undos:[]};
+  tiles.push(tile);buildDOM(tile);sel(id);updateList();runBtn.disabled=false;
+}
+
+/* ── TILE DOM ── */
+function buildDOM(t){
+  const el=document.createElement('div');el.className='tile';el.id=t.id;
+  el.style.cssText=`left:${t.px}px;top:${t.py}px;width:${t.dW}px;z-index:${zIdx++}`;
+  const body=document.createElement('div');body.className='tile-body';
+  body.style.cssText=`width:${t.dW}px;height:${t.dH}px;position:relative;overflow:hidden`;
+  const dc=mkC(t.src.width,t.src.height);
+  dc.style.cssText=`width:${t.dW}px;height:${t.dH}px;display:block;cursor:default`;
+  dc.getContext('2d').drawImage(t.src,0,0);t.dc=dc;
+  const ov=document.createElement('div');ov.className='crop-ov';
+  const cs=document.createElement('div');cs.className='crop-sel';ov.appendChild(cs);
+  const cbtns=document.createElement('div');cbtns.className='crop-btns';
+  cbtns.innerHTML='<button class="cbx">Cancel</button><button class="cbok">✓ Apply</button>';
+  body.appendChild(dc);body.appendChild(ov);body.appendChild(cbtns);
+  t.ov=ov;t.cs=cs;t.cbtns=cbtns;
+  const rh=document.createElement('div');rh.className='rz';
+  setupResize(t,rh,el,body);
+  el.appendChild(body);el.appendChild(rh);
+  el.addEventListener('mousedown',e=>{if(e.target.classList.contains('rz'))return;sel(t.id);});
+  setupDrag(t,el,body);setupCrop(t);setupEraser(t);
+  bi.appendChild(el);t.el=el;t.body=body;
+}
+
+/* ── DRAG ── */
+function setupDrag(t,el,body){
+  let drag=false,ox=0,oy=0;
+  el.addEventListener('mousedown',e=>{
+    if(tool==='crop'||tool==='eraser')return;if(e.target.classList.contains('rz'))return;
+    drag=true;sel(t.id);ox=e.clientX-t.px;oy=e.clientY-t.py;e.preventDefault();
+  });
+  document.addEventListener('mousemove',e=>{if(!drag)return;t.px=Math.max(0,e.clientX-ox);t.py=Math.max(0,e.clientY-oy);el.style.left=t.px+'px';el.style.top=t.py+'px';const need=t.py+t.dH+40;if(need>bi.offsetHeight)bi.style.minHeight=need+'px';});
+  document.addEventListener('mouseup',()=>{drag=false;});
+}
+/* ── RESIZE ── */
+function setupResize(t,rh,el,body){
+  let rs=false,sx,sw;
+  rh.addEventListener('mousedown',e=>{e.stopPropagation();e.preventDefault();rs=true;sx=e.clientX;sw=t.dW;});
+  document.addEventListener('mousemove',e=>{if(!rs)return;t.dW=Math.max(80,sw+(e.clientX-sx));t.dH=Math.round(t.dW*t.src.height/t.src.width);el.style.width=t.dW+'px';body.style.width=t.dW+'px';body.style.height=t.dH+'px';t.dc.style.width=t.dW+'px';t.dc.style.height=t.dH+'px';});
+  document.addEventListener('mouseup',()=>{rs=false;});
+}
+/* ── CROP ── */
+function setupCrop(t){
+  let drag=false;t._cs=null;t._ce=null;
+  t.ov.addEventListener('mousedown',e=>{e.stopPropagation();e.preventDefault();drag=true;const r=t.ov.getBoundingClientRect();t._cs={x:e.clientX-r.left,y:e.clientY-r.top};t._ce=null;t.cs.style.display='none';t.cbtns.style.display='none';});
+  t.ov.addEventListener('mousemove',e=>{if(!drag)return;const r=t.ov.getBoundingClientRect();t._ce={x:Math.max(0,Math.min(r.width,e.clientX-r.left)),y:Math.max(0,Math.min(r.height,e.clientY-r.top))};showSel(t);});
+  t.ov.addEventListener('mouseup',e=>{if(!drag)return;drag=false;const r=t.ov.getBoundingClientRect();t._ce={x:Math.max(0,Math.min(r.width,e.clientX-r.left)),y:Math.max(0,Math.min(r.height,e.clientY-r.top))};showSel(t);if(t._cs&&t._ce&&Math.abs(t._ce.x-t._cs.x)>6&&Math.abs(t._ce.y-t._cs.y)>6)t.cbtns.style.display='flex';});
+  t.cbtns.querySelector('.cbok').addEventListener('click',e=>{e.stopPropagation();applyCrop(t);});
+  t.cbtns.querySelector('.cbx').addEventListener('click',e=>{e.stopPropagation();t._cs=null;t._ce=null;closeCrop(t);setTool(null);});
+}
+function showSel(t){if(!t._cs||!t._ce)return;t.cs.style.display='block';t.cs.style.left=Math.min(t._cs.x,t._ce.x)+'px';t.cs.style.top=Math.min(t._cs.y,t._ce.y)+'px';t.cs.style.width=Math.abs(t._ce.x-t._cs.x)+'px';t.cs.style.height=Math.abs(t._ce.y-t._cs.y)+'px';}
+function applyCrop(t){
+  if(!t._cs||!t._ce)return;
+  const scX=t.src.width/t.dW,scY=t.src.height/t.dH;
+  const x1=Math.max(0,Math.round(Math.min(t._cs.x,t._ce.x)*scX)),y1=Math.max(0,Math.round(Math.min(t._cs.y,t._ce.y)*scY));
+  const cw=Math.min(t.src.width-x1,Math.max(4,Math.round(Math.abs(t._ce.x-t._cs.x)*scX))),ch=Math.min(t.src.height-y1,Math.max(4,Math.round(Math.abs(t._ce.y-t._cs.y)*scY)));
+  if(cw<4||ch<4)return;saveUndo(t);
+  const cropped=mkC(cw,ch);cropped.getContext('2d').drawImage(t.src,x1,y1,cw,ch,0,0,cw,ch);t.src=cropped;
+  const sc=Math.min(1,360/cw,270/ch);t.dW=Math.round(cw*sc);t.dH=Math.round(ch*sc);
+  t.el.style.width=t.dW+'px';t.body.style.width=t.dW+'px';t.body.style.height=t.dH+'px';
+  t.dc.width=cw;t.dc.height=ch;t.dc.style.width=t.dW+'px';t.dc.style.height=t.dH+'px';
+  t.dc.getContext('2d').drawImage(t.src,0,0);t._cs=null;t._ce=null;
+  closeCrop(t);setTool(null);updateList();
+}
+function openCrop(t){t.ov.style.display='block';t.ov.style.pointerEvents='all';t.cs.style.display='none';t.cbtns.style.display='none';t._cs=null;t._ce=null;}
+function closeCrop(t){t.ov.style.display='none';t.cs.style.display='none';t.cbtns.style.display='none';}
+
+/* ── ERASER ── */
+function setupEraser(t){
+  t.dc.addEventListener('mousemove',e=>{if(tool!=='eraser'||selId!==t.id)return;showEraser(e,t);if(isErasing)doErase(e,t);});
+  t.dc.addEventListener('mousedown',e=>{if(tool!=='eraser'||selId!==t.id)return;e.preventDefault();e.stopPropagation();saveUndo(t);isErasing=true;doErase(e,t);});
+  t.dc.addEventListener('mouseup',()=>{isErasing=false;});
+  t.dc.addEventListener('mouseleave',()=>{isErasing=false;hideEraser();});
+  t.dc.addEventListener('wheel',e=>{if(tool!=='eraser'||selId!==t.id)return;e.preventDefault();let v=parseInt(eszEl.value)+(e.deltaY<0?8:-8);v=Math.max(4,Math.min(120,v));eszEl.value=v;eszVal.textContent=v+'px';},{passive:false});
+}
+function doErase(e,t){
+  const r=t.dc.getBoundingClientRect(),cx=(e.clientX-r.left)*t.src.width/r.width,cy=(e.clientY-r.top)*t.src.height/r.height,rad=parseInt(eszEl.value)/2;
+  const ctx=t.src.getContext('2d');
+  ctx.save();ctx.globalCompositeOperation='destination-out';ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,1)';ctx.fill();ctx.restore();
+  ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,t.src.width,t.src.height);ctx.restore();
+  t.dc.getContext('2d').clearRect(0,0,t.src.width,t.src.height);t.dc.getContext('2d').drawImage(t.src,0,0);
+}
+function showEraser(e,t){
+  if(!eraserDiv){eraserDiv=document.createElement('div');eraserDiv.style.cssText='position:fixed;border-radius:50%;border:2px solid #000;outline:1px solid #fff;background:rgba(255,255,255,.1);pointer-events:none;z-index:9999;transform:translate(-50%,-50%)';document.body.appendChild(eraserDiv);}
+  const r=t.dc.getBoundingClientRect(),d=Math.max(4,Math.round(parseInt(eszEl.value)*r.width/t.src.width));
+  eraserDiv.style.display='block';eraserDiv.style.width=d+'px';eraserDiv.style.height=d+'px';eraserDiv.style.left=e.clientX+'px';eraserDiv.style.top=e.clientY+'px';
+}
+function hideEraser(){if(eraserDiv)eraserDiv.style.display='none';}
+
+/* ── UNDO ── */
+function saveUndo(t){const snap=mkC(t.src.width,t.src.height);snap.getContext('2d').drawImage(t.src,0,0);t.undos.push(snap);if(t.undos.length>15)t.undos.shift();btnUndo.disabled=false;}
+btnUndo.addEventListener('click',()=>{const t=tiles.find(x=>x.id===selId);if(!t||!t.undos.length)return;const prev=t.undos.pop();t.src=prev;t.dc.width=prev.width;t.dc.height=prev.height;t.dc.getContext('2d').drawImage(prev,0,0);if(!t.undos.length)btnUndo.disabled=true;updateList();});
+
+/* ── SELECT / REMOVE ── */
+function sel(id){
+  tiles.forEach(t=>t.el&&t.el.classList.remove('sel'));selId=id;
+  const t=tiles.find(x=>x.id===id);if(!t)return;
+  t.el.classList.add('sel');t.el.style.zIndex=++zIdx;
+  btnCrop.disabled=false;btnErase.disabled=false;document.getElementById('btn-remove-tile').disabled=false;selNm.textContent=t.name;
+}
+function removeTile(id){
+  const t=tiles.find(x=>x.id===id);if(!t)return;t.el.remove();tiles=tiles.filter(x=>x.id!==id);
+  if(selId===id){selId=null;btnCrop.disabled=true;btnErase.disabled=true;document.getElementById('btn-remove-tile').disabled=true;selNm.textContent='';}
+  if(!tiles.length)runBtn.disabled=true;updateList();
+}
+document.getElementById('btn-remove-tile').addEventListener('click',()=>{if(selId)removeTile(selId);});
+function updateList(){
+  imgList.innerHTML='';document.getElementById('img-cnt').textContent=`(${tiles.length})`;
+  tiles.forEach(t=>{
+    const d=document.createElement('div');d.className='ii';
+    const img=document.createElement('img');img.src=thumbUrl(t.src);
+    const info=document.createElement('div');info.className='ii-info';
+    info.innerHTML=`<div class="ii-name" title="${t.name}">${t.name}</div><div class="ii-sz">${t.src.width}×${t.src.height}</div>`;
+    const del=document.createElement('button');del.className='ii-del';del.textContent='✕';
+    del.addEventListener('click',e=>{e.stopPropagation();removeTile(t.id);});
+    d.appendChild(img);d.appendChild(info);d.appendChild(del);d.addEventListener('click',()=>sel(t.id));imgList.appendChild(d);
+  });
+}
+
+/* ── TOOL SWITCH ── */
+function setTool(t){
+  tool=t;btnCrop.classList.toggle('on',t==='crop');btnErase.classList.toggle('on',t==='eraser');
+  eszWrap.style.display=t==='eraser'?'flex':'none';if(t!=='eraser')hideEraser();
+  tiles.forEach(x=>closeCrop(x));const tile=tiles.find(x=>x.id===selId);if(t==='crop'&&tile)openCrop(tile);
+  tiles.forEach(x=>{if(x.dc)x.dc.style.cursor=(t==='eraser'&&selId===x.id)?'none':'default';});
+}
+btnCrop.addEventListener('click',()=>setTool(tool==='crop'?null:'crop'));
+btnErase.addEventListener('click',()=>setTool(tool==='eraser'?null:'eraser'));
+document.getElementById('btn-clr').addEventListener('click',()=>{
+  tiles.forEach(t=>t.el&&t.el.remove());tiles=[];selId=null;btnCrop.disabled=true;btnErase.disabled=true;runBtn.disabled=true;
+  document.getElementById('btn-remove-tile').disabled=true;selNm.textContent='';updateList();
+  resultsRow.style.display='none';legendEl.style.display='none';fixBar.style.display='none';saveBtn.style.display='none';bi.style.minHeight='';poles=[];segments=[];document.getElementById('dist-panel').style.display='none';document.getElementById('dist-results').style.display='none';document.getElementById('dist-status').textContent='Click "Scan distances" to read all metre values from the map';
+});
+
+/* ══════════════════════════════════════
+   FLATTEN BOARD
+══════════════════════════════════════ */
+runBtn.addEventListener('click',()=>{
+  if(!tiles.length)return;setTool(null);
+  runBtn.textContent='Detecting…';runBtn.disabled=true;
+  setTimeout(()=>{
+    try{flatten();}catch(err){alert('Error: '+err.message);console.error(err);}
+    runBtn.textContent='Detect & Classify';runBtn.disabled=false;
+  },30);
+});
+
+function flatten(){
+  let x0=Infinity,y0=Infinity,x1=0,y1=0;
+  tiles.forEach(t=>{x0=Math.min(x0,t.px);y0=Math.min(y0,t.py);x1=Math.max(x1,t.px+t.dW);y1=Math.max(y1,t.py+t.dH);});
+  let totalScale=0;tiles.forEach(t=>{totalScale+=t.src.width/t.dW;});
+  let scale=totalScale/tiles.length;
+  const rawW=(x1-x0)*scale,rawH=(y1-y0)*scale;
+  if(rawW>6000||rawH>6000)scale=Math.min(6000/rawW,6000/rawH)*scale;
+  const bW=Math.max(1,Math.round((x1-x0)*scale)),bH=Math.max(1,Math.round((y1-y0)*scale));
+  const big=mkC(bW,bH);const bc=big.getContext('2d');
+  bc.fillStyle='#ffffff';bc.fillRect(0,0,bW,bH);
+  tiles.forEach(t=>{bc.drawImage(t.src,0,0,t.src.width,t.src.height,Math.round((t.px-x0)*scale),Math.round((t.py-y0)*scale),Math.max(1,Math.round(t.dW*scale)),Math.max(1,Math.round(t.dH*scale)));});
+  flatCanvas=big;
+  detectAndClassify(big);
+}
+
+/* ══════════════════════════════════════
+   DETECT + CLASSIFY
+══════════════════════════════════════ */
+function detectAndClassify(src){
+  const threshold=+document.getElementById('threshold').value;
+  const minR=+document.getElementById('minR').value;
+  const maxR=+document.getElementById('maxR').value;
+  const MERGE_T=document.getElementById('mergeT').value/100;
+  const W=src.width,H=src.height;
+  const raw=src.getContext('2d').getImageData(0,0,W,H).data;
+
+  /* ── Build masks ── */
+  const greenMask=new Uint8Array(W*H);
+  const darkMask=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++){
+    const rv=raw[i*4],gv=raw[i*4+1],bv=raw[i*4+2];
+    const isGreen=gv>80&&gv>rv*1.2&&gv>bv*1.2;
+    greenMask[i]=isGreen?1:0;
+    const gray=0.299*rv+0.587*gv+0.114*bv;
+    darkMask[i]=(!isGreen&&gray<threshold)?1:0;
+  }
+
+  const blobs=[];
+
+  if(poleStyle==='dark'){
+  /* ── Erosion pre-pass: strips thin text strokes (1-2px), preserves thick pole discs ── */
+  const eroded=new Uint8Array(W*H);
+  for(let y=1;y<H-1;y++){
+    for(let x=1;x<W-1;x++){
+      const i=y*W+x;
+      if(!darkMask[i])continue;
+      if(darkMask[i-1]&&darkMask[i+1]&&darkMask[i-W]&&darkMask[i+W]) eroded[i]=1;
+    }
+  }
+  /* ── BFS on eroded dark mask ── */
+  const labels=new Int32Array(W*H).fill(-1);let lid=0;
+  for(let y=0;y<H;y++){
+    for(let x=0;x<W;x++){
+      const idx=y*W+x;if(!eroded[idx]||labels[idx]!==-1)continue;
+      const q=[idx];labels[idx]=lid;const px=[];let hd=0;
+      while(hd<q.length){
+        const cur=q[hd++];px.push(cur);const cx=cur%W,cy=(cur/W)|0;
+        for(const n of[cy>0?cur-W:-1,cy<H-1?cur+W:-1,cx>0?cur-1:-1,cx<W-1?cur+1:-1])
+          if(n>=0&&eroded[n]&&labels[n]===-1){labels[n]=lid;q.push(n);}
+      }
+      let x0b=W,y0b=H,x1b=0,y1b=0,sx=0,sy=0;
+      for(const p of px){const bx=p%W,by=(p/W)|0;if(bx<x0b)x0b=bx;if(bx>x1b)x1b=bx;if(by<y0b)y0b=by;if(by>y1b)y1b=by;sx+=bx;sy+=by;}
+      const bboxW=x1b-x0b+1, bboxH=y1b-y0b+1;
+      const r=(bboxW+bboxH)/4;
+      const circ=px.length/(Math.PI*r*r+0.001);
+      const fill=px.length/(bboxW*bboxH+0.001);
+      const aspect=Math.max(bboxW,bboxH)/(Math.min(bboxW,bboxH)+0.001);
+      if(r>=minR&&r<=maxR&&circ>0.45&&fill>0.40&&aspect<=2.2)
+        blobs.push({cx:sx/px.length,cy:sy/px.length,r});
+      lid++;
+    }
+  }
+  } // end poleStyle==='dark'
+
+  /* ── Merge nearby blobs — iterative union-find so chains A-B-C always collapse ── */
+  // We re-run union-find until no new merges happen, using the current merged centroid
+  // each round. This handles cases where two fragments only become close enough to merge
+  // AFTER a third fragment has already pulled one of them closer.
+  let working=blobs.map(b=>({...b}));
+  for(let pass=0;pass<10;pass++){
+    const parent=working.map((_,i)=>i);
+    function find(i){while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;}
+    let changed=false;
+    // avgR across current working set — used as minimum absolute merge distance
+    const wAvgR=working.reduce((s,b)=>s+b.r,0)/(working.length||1);
+    const minAbsDist=wAvgR*1.8; // two blobs within 1.8x avg radius always merge
+    for(let i=0;i<working.length;i++){
+      for(let j=i+1;j<working.length;j++){
+        if(find(i)===find(j))continue;
+        const dx=working[i].cx-working[j].cx,dy=working[i].cy-working[j].cy;
+        const dist=Math.sqrt(dx*dx+dy*dy);
+        if(dist<(working[i].r+working[j].r)*MERGE_T || dist<minAbsDist){
+          parent[find(j)]=find(i);changed=true;
+        }
+      }
+    }
+    // Rebuild centroids for next pass
+    const groups=new Map();
+    working.forEach((b,i)=>{const root=find(i);if(!groups.has(root))groups.set(root,[]);groups.get(root).push(b);});
+    const next=[];
+    groups.forEach(grp=>{
+      let gx=0,gy=0,gr=0;
+      grp.forEach(b=>{gx+=b.cx;gy+=b.cy;gr=Math.max(gr,b.r);});
+      next.push({cx:gx/grp.length,cy:gy/grp.length,r:gr});
+    });
+    working=next;
+    if(!changed)break;
+  }
+  const merged=working;
+
+  if(poleStyle==='green-ring'){
+  /* ── Detect green-ring poles (hollow green circles, white interior) ── */
+  // BFS on green pixels to find compact circular clusters that look like ring outlines.
+  // These are different from solid dark blobs — they are green-outlined, white-filled circles.
+  const greenLabels=new Int32Array(W*H).fill(-1);let glid=0;
+  for(let y=1;y<H-1;y++){
+    for(let x=1;x<W-1;x++){
+      const idx=y*W+x;
+      if(!greenMask[idx]||greenLabels[idx]!==-1)continue;
+      const q=[idx];greenLabels[idx]=glid;const gpx=[];let hd=0;
+      while(hd<q.length){
+        const cur=q[hd++];gpx.push(cur);const gx2=cur%W,gy2=(cur/W)|0;
+        for(const n of[gy2>0?cur-W:-1,gy2<H-1?cur+W:-1,gx2>0?cur-1:-1,gx2<W-1?cur+1:-1])
+          if(n>=0&&greenMask[n]&&greenLabels[n]===-1){greenLabels[n]=glid;q.push(n);}
+      }
+      // Bounding box
+      let gx0=W,gy0=H,gx1=0,gy1=0,gsx=0,gsy=0;
+      for(const p of gpx){const bx=p%W,by=(p/W)|0;if(bx<gx0)gx0=bx;if(bx>gx1)gx1=bx;if(by<gy0)gy0=by;if(by>gy1)gy1=by;gsx+=bx;gsy+=by;}
+      const gbW=gx1-gx0+1,gbH=gy1-gy0+1;
+      const gr=(gbW+gbH)/4;
+      // Ring check: aspect ratio ~1, and fill much lower than a solid disc
+      // (a ring outline has far fewer pixels than a filled circle of same radius)
+      const gAspect=Math.max(gbW,gbH)/(Math.min(gbW,gbH)+0.001);
+      const gFill=gpx.length/(Math.PI*gr*gr+0.001); // fraction of disc area that is green
+      // Ring: fill between 0.10 and 0.65 (not solid, not just a dot), aspect ≤1.5, size in range
+      if(gr>=minR&&gr<=maxR*1.5&&gAspect<=1.5&&gFill>=0.10&&gFill<=0.65){
+        // Verify interior is mostly light/white (not dark) — sample centre region
+        const cxR=Math.round(gsx/gpx.length),cyR=Math.round(gsy/gpx.length);
+        const innerR=Math.max(1,Math.round(gr*0.45));
+        let lightCnt=0,innerTotal=0;
+        for(let dy2=-innerR;dy2<=innerR;dy2++){
+          for(let dx2=-innerR;dx2<=innerR;dx2++){
+            if(dx2*dx2+dy2*dy2>innerR*innerR)continue;
+            const ix2=cxR+dx2,iy2=cyR+dy2;
+            if(ix2<0||ix2>=W||iy2<0||iy2>=H)continue;
+            innerTotal++;
+            const pi2=(iy2*W+ix2)*4;
+            const gray2=0.299*raw[pi2]+0.587*raw[pi2+1]+0.114*raw[pi2+2];
+            if(gray2>160) lightCnt++; // light = white/near-white interior
+          }
+        }
+        // Accept if interior is ≥50% light (white-filled ring)
+        if(innerTotal>0&&lightCnt/innerTotal>=0.50)
+          blobs.push({cx:cxR,cy:cyR,r:gr});
+      }
+      glid++;
+    }
+  }
+
+  } // end poleStyle==='green-ring'
+
+  if(poleStyle==='black-ring'){
+  /* ── Detect black-outline / white-inside rings ── */
+  // Same approach as green rings but looks for dark (black) outlines with light interiors.
+  // Uses the eroded dark mask's BFS components — but relaxes the fill filter to catch rings.
+  // We re-scan raw blobs (pre-erosion) and look for annular dark shapes.
+  const darkLabels=new Int32Array(W*H).fill(-1);let dlid=0;
+  for(let y=1;y<H-1;y++){
+    for(let x=1;x<W-1;x++){
+      const idx=y*W+x;
+      if(!darkMask[idx]||darkLabels[idx]!==-1)continue;
+      const q=[idx];darkLabels[idx]=dlid;const dpx=[];let hd2=0;
+      while(hd2<q.length){
+        const cur=q[hd2++];dpx.push(cur);const dx0=cur%W,dy0=(cur/W)|0;
+        for(const n of[dy0>0?cur-W:-1,dy0<H-1?cur+W:-1,dx0>0?cur-1:-1,dx0<W-1?cur+1:-1])
+          if(n>=0&&darkMask[n]&&darkLabels[n]===-1){darkLabels[n]=dlid;q.push(n);}
+      }
+      let bx0=W,by0=H,bx1=0,by1=0,bsx=0,bsy=0;
+      for(const p of dpx){const bx=p%W,by=(p/W)|0;if(bx<bx0)bx0=bx;if(bx>bx1)bx1=bx;if(by<by0)by0=by;if(by>by1)by1=by;bsx+=bx;bsy+=by;}
+      const dbW=bx1-bx0+1,dbH=by1-by0+1;
+      const dr=(dbW+dbH)/4;
+      const dAspect=Math.max(dbW,dbH)/(Math.min(dbW,dbH)+0.001);
+      const dFill=dpx.length/(Math.PI*dr*dr+0.001);
+      // Ring: low fill (not solid), ~circular, correct size
+      // dFill 0.08–0.60 catches rings; solid blobs already caught above with fill>0.40
+      // We only add here if fill is ring-like (avoids double-counting solid blobs)
+      if(dr>=minR&&dr<=maxR*1.5&&dAspect<=1.5&&dFill>=0.08&&dFill<0.40){
+        const cxD=Math.round(bsx/dpx.length),cyD=Math.round(bsy/dpx.length);
+        const innerR=Math.max(1,Math.round(dr*0.45));
+        let lightCnt=0,innerTotal=0;
+        for(let dy2=-innerR;dy2<=innerR;dy2++){
+          for(let dx2=-innerR;dx2<=innerR;dx2++){
+            if(dx2*dx2+dy2*dy2>innerR*innerR)continue;
+            const ix2=cxD+dx2,iy2=cyD+dy2;
+            if(ix2<0||ix2>=W||iy2<0||iy2>=H)continue;
+            innerTotal++;
+            const pi2=(iy2*W+ix2)*4;
+            const gray2=0.299*raw[pi2]+0.587*raw[pi2+1]+0.114*raw[pi2+2];
+            if(gray2>160) lightCnt++;
+          }
+        }
+        if(innerTotal>0&&lightCnt/innerTotal>=0.50)
+          blobs.push({cx:cxD,cy:cyD,r:dr});
+      }
+      dlid++;
+    }
+  }
+
+  } // end poleStyle==='black-ring'
+
+  /* ── Build wire mask: green pixels with ≥2 green neighbours ── */
+  const wireMask=new Uint8Array(W*H);
+  for(let y=1;y<H-1;y++){
+    for(let x=1;x<W-1;x++){
+      const i=y*W+x; if(!greenMask[i]) continue;
+      const nbrs=greenMask[(y-1)*W+x]+greenMask[(y+1)*W+x]+greenMask[y*W+x-1]+greenMask[y*W+x+1];
+      if(nbrs>=2) wireMask[i]=1;
+    }
+  }
+  // Store for reuse when manually inserting poles
+  _wireMask=wireMask;_W=W;_H=H;
+
+  /* ── Classify each pole ── */
+  poles=merged.map(p=>{
+    const dirs=getWireDirs(p,wireMask,W,H,55,144);
+    // Use short-range dirs for classification when available (avoids false T-OFF from curved wires)
+    const classifyDirs = (p._angleDirs && p._angleDirs.length>=2) ? p._angleDirs : dirs;
+    const type=classifyPole(classifyDirs,p);
+    return{...p,type,dirs};
+  });
+
+  avgR=poles.length?poles.reduce((s,p)=>s+p.r,0)/poles.length:12;
+
+  /* ── Detect green line segments between poles ── */
+  segments=detectSegments(poles,wireMask,W,H);
+
+  setFixMode('none');
+  resLbl.textContent='Left-click a pole to remove · Right-click to insert';
+  drawResult();
+  resultsRow.style.display='flex';legendEl.style.display='flex';
+  fixBar.style.display='flex';saveBtn.style.display='block';
+  document.getElementById('dist-panel').style.display='flex';
+  resWrap.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+/* ── Detect segments: trace each wire from each pole, find which other pole it reaches ── */
+function detectSegments(poles,wireMask,W,H){
+  if(!poles.length)return[];
+
+  // Expanded pole zone lookup (2.5r) so tracer reliably enters/exits pole areas
+  const poleOf=new Int32Array(W*H).fill(-1);
+  poles.forEach((p,pi)=>{
+    const rr=Math.ceil(p.r*2.5);
+    const x0=Math.max(0,Math.round(p.cx)-rr),y0=Math.max(0,Math.round(p.cy)-rr);
+    const x1=Math.min(W-1,Math.round(p.cx)+rr),y1=Math.min(H-1,Math.round(p.cy)+rr);
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+      const dx=x-p.cx,dy=y-p.cy;
+      if(dx*dx+dy*dy<=rr*rr) poleOf[y*W+x]=pi;
+    }
+  });
+
+  const segs=new Map();
+  const STEP=1; // 1px steps for accuracy
+
+  // GAP_TOL: how many consecutive off-wire pixels we tolerate before giving up.
+  // Maps have text/ticks crossing green lines, so tolerate up to 18px gaps.
+  const GAP_TOL=18;
+
+  function traceDir(pi,angle){
+    const p=poles[pi];
+    const startR=Math.round(p.r)+4;
+    let mx=p.cx+startR*Math.cos(angle), my=p.cy+startR*Math.sin(angle);
+    let gapCount=0, everOnWire=false;
+    let sumX=0,sumY=0,wCnt=0;
+    const maxSteps=Math.round(Math.hypot(W,H));
+    for(let s=0;s<maxSteps;s++){
+      const ix=Math.round(mx),iy=Math.round(my);
+      if(ix<0||ix>=W||iy<0||iy>=H) break;
+      const pidx=iy*W+ix;
+      const other=poleOf[pidx];
+      if(other>=0&&other!==pi){
+        // Reached another pole's zone
+        if(everOnWire){ // only record if we actually travelled along a green wire
+          const a=Math.min(pi,other),b=Math.max(pi,other);
+          const key=`${a}-${b}`;
+          if(!segs.has(key)){
+            const midX=wCnt>0?sumX/wCnt:(p.cx+poles[other].cx)/2;
+            const midY=wCnt>0?sumY/wCnt:(p.cy+poles[other].cy)/2;
+            segs.set(key,{a,b,midX,midY});
+          }
+        }
+        return;
+      }
+      if(wireMask[pidx]){
+        sumX+=ix;sumY+=iy;wCnt++;
+        everOnWire=true;
+        gapCount=0;
+      } else {
+        if(everOnWire){
+          gapCount++;
+          if(gapCount>GAP_TOL) break; // gap too large — this direction has no wire
+        }
+      }
+      mx+=STEP*Math.cos(angle);
+      my+=STEP*Math.sin(angle);
+    }
+  }
+
+  // Pass 1: trace using detected wire directions (accurate)
+  poles.forEach((p,pi)=>{
+    (p.dirs||[]).forEach(deg=>traceDir(pi,deg*Math.PI/180));
+    // Also trace opposite directions — wire scanner only finds one side sometimes
+    (p.dirs||[]).forEach(deg=>traceDir(pi,(deg+180)*Math.PI/180));
+  });
+
+  // Pass 2: proximity fallback — for any pole pair that share a detected direction
+  // but the tracer missed (e.g. very short spans), connect them if a green pixel
+  // exists on the straight line between them.
+  poles.forEach((p,pi)=>{
+    poles.forEach((q,qi)=>{
+      if(qi<=pi) return;
+      const key=`${pi}-${qi}`;
+      if(segs.has(key)) return;
+      const dx=q.cx-p.cx, dy=q.cy-p.cy;
+      const dist=Math.hypot(dx,dy);
+      // Only consider reasonably close neighbours (up to ~200px or 8× avgR)
+      const maxDist=Math.max(200, avgR*8);
+      if(dist>maxDist) return;
+      // Sample pixels along the line — need ≥40% green coverage to count
+      const steps=Math.ceil(dist);
+      let greenCount=0;
+      for(let s=0;s<=steps;s++){
+        const t=s/steps;
+        const ix=Math.round(p.cx+dx*t), iy=Math.round(p.cy+dy*t);
+        if(ix>=0&&ix<W&&iy>=0&&iy<H&&wireMask[iy*W+ix]) greenCount++;
+      }
+      if(greenCount/steps>=0.35){
+        segs.set(key,{a:pi,b:qi,midX:(p.cx+q.cx)/2,midY:(p.cy+q.cy)/2});
+      }
+    });
+  });
+
+  return Array.from(segs.values());
+}
+
+/* ── Wire direction detection — dual range ── */
+/* Short range (pr..pr+25): accurate angles close to pole for classification  */
+/* Long range (pr+25..pr+55): catches wires missed up close, used for counting */
+function getWireDirs(pole,wireMask,W,H,searchR,bins){
+  const cx=Math.round(pole.cx),cy=Math.round(pole.cy),pr=Math.round(pole.r)+2;
+  const SHORT=25, LONG=searchR;
+  const shortDirs=[],longDirs=[];
+  for(let ai=0;ai<bins;ai++){
+    const angle=ai*2*Math.PI/bins,deg=angle*180/Math.PI;
+    let foundShort=false;
+    for(let d=pr;d<pr+SHORT;d++){
+      const nx=cx+Math.round(d*Math.cos(angle)),ny=cy+Math.round(d*Math.sin(angle));
+      if(nx<0||nx>=W||ny<0||ny>=H) break;
+      if(wireMask[ny*W+nx]){shortDirs.push(deg);foundShort=true;break;}
+    }
+    if(!foundShort){
+      for(let d=pr+SHORT;d<pr+LONG;d++){
+        const nx=cx+Math.round(d*Math.cos(angle)),ny=cy+Math.round(d*Math.sin(angle));
+        if(nx<0||nx>=W||ny<0||ny>=H) break;
+        if(wireMask[ny*W+nx]){longDirs.push(deg);break;}
+      }
+    }
+  }
+  // MIN_GAP: minimum angular separation to treat two ray hits as distinct wire directions.
+  // 40° prevents a single wire with a slightly curved or thick trace from registering as two dirs.
+  const MIN_GAP=40;
+  function mergeDirs(dirs){
+    if(!dirs.length) return[];
+    const s=dirs.slice().sort((a,b)=>a-b);
+    const m=[];let cur=[s[0]];
+    for(let i=1;i<s.length;i++){if(s[i]-cur[cur.length-1]<MIN_GAP)cur.push(s[i]);else{m.push(cur.reduce((a,b)=>a+b)/cur.length);cur=[s[i]];}}
+    m.push(cur.reduce((a,b)=>a+b)/cur.length);
+    if(m.length>1&&(360-m[m.length-1]+m[0])<MIN_GAP){m[0]=(m[m.length-1]+m[0]+360)/2%360;m.pop();}
+    return m;
+  }
+  const sm=mergeDirs(shortDirs);
+  const lm=mergeDirs(longDirs);
+  // Add long-range dirs not already covered by short-range
+  const all=[...sm];
+  for(const ld of lm){
+    if(all.every(sd=>{ let d=Math.abs(sd-ld); if(d>180)d=360-d; return d>MIN_GAP; }))
+      all.push(ld);
+  }
+  // Return: {count: total wire count, angleDirs: short-range dirs for angle measurement}
+  pole._angleDirs = sm.length>=2 ? sm : all;
+  return all.sort((a,b)=>a-b);
+}
+
+/* ── Classification rules ── */
+function classifyPole(dirs,pole){
+  const n=dirs.length;
+  if(n<=1) return 'TERMINAL';
+  if(n>=4) return '4-WAY';
+  if(n===3) return 'T-OFF';
+  // 2 wires — use short-range angles for accurate bend measurement
+  const ad=pole._angleDirs&&pole._angleDirs.length>=2 ? pole._angleDirs : dirs;
+  // Wires are bidirectional: normalise all angles to 0-180 half-circle.
+  // A wire scanned as 40 and 220 (opposite rays of same wire) both become 40,
+  // so we measure the actual physical angle between the two distinct wire axes.
+  const norm=ad.map(a=>((a%180)+180)%180);
+  norm.sort((a,b)=>a-b);
+  let diff=norm[1]-norm[0]; if(diff>90) diff=180-diff;
+  // diff = acute angle between the two wire axes (0=parallel/straight-through, 90=perpendicular)
+  // Straight-through poles (diff near 0) are INTERMEDIATE; large bends are HEAVY ANGLE.
+  // Threshold at 30deg: within 30deg of straight-through = INTERMEDIATE
+  if(diff<30) return 'INTERMEDIATE';
+  return 'HEAVY ANGLE';
+}
+
+/* ══════════════════════════════════════
+   DRAW RESULT
+══════════════════════════════════════ */
+function drawResult(){
+  if(!flatCanvas)return;
+  const W=flatCanvas.width,H=flatCanvas.height;
+  resCv.width=W;resCv.height=H;rctx.drawImage(flatCanvas,0,0);
+  const lw=Math.max(2,W/600);
+  poles.forEach((p,i)=>{
+    const col=TYPES[p.type]?.color||'#888';
+    const isHA=p.type==='HEAVY ANGLE';
+    if(isHA){
+      // Heavy Angle: large bright orange — 2.8× radius, double ring + crosshair
+      const pad=p.r*2.8;
+      // Outer glow ring
+      rctx.beginPath();rctx.arc(p.cx,p.cy,pad+6,0,Math.PI*2);
+      rctx.strokeStyle='#FF6B00';rctx.lineWidth=(lw+1)*1.5;rctx.globalAlpha=0.35;rctx.stroke();rctx.globalAlpha=1;
+      // Bold solid fill
+      rctx.beginPath();rctx.arc(p.cx,p.cy,pad,0,Math.PI*2);
+      rctx.fillStyle='#FF6B00bb';rctx.fill();
+      // Thick outer border
+      rctx.beginPath();rctx.arc(p.cx,p.cy,pad,0,Math.PI*2);
+      rctx.strokeStyle='#FF6B00';rctx.lineWidth=(lw+1)*3;rctx.stroke();
+      // White inner ring for contrast
+      rctx.beginPath();rctx.arc(p.cx,p.cy,pad-4,0,Math.PI*2);
+      rctx.strokeStyle='#ffffff';rctx.lineWidth=lw+1;rctx.stroke();
+      // Crosshair lines
+      const cr=pad+10;
+      rctx.strokeStyle='#FF6B00';rctx.lineWidth=lw+0.5;rctx.globalAlpha=0.7;
+      rctx.beginPath();rctx.moveTo(p.cx-cr,p.cy);rctx.lineTo(p.cx-pad+2,p.cy);rctx.stroke();
+      rctx.beginPath();rctx.moveTo(p.cx+pad-2,p.cy);rctx.lineTo(p.cx+cr,p.cy);rctx.stroke();
+      rctx.beginPath();rctx.moveTo(p.cx,p.cy-cr);rctx.lineTo(p.cx,p.cy-pad+2);rctx.stroke();
+      rctx.beginPath();rctx.moveTo(p.cx,p.cy+pad-2);rctx.lineTo(p.cx,p.cy+cr);rctx.stroke();
+      rctx.globalAlpha=1;
+      // Number label — bold, black text on white pill
+      const fs=Math.max(10,Math.min(18,pad*.85));
+      const label=String(i+1);
+      rctx.font=`bold ${fs}px Space Mono,monospace`;
+      const tw=rctx.measureText(label).width;
+      const px2=p.cx,py2=p.cy;
+      rctx.fillStyle='#ffffff';rctx.beginPath();rctx.roundRect(px2-tw/2-4,py2-fs/2-3,tw+8,fs+6,3);rctx.fill();
+      rctx.fillStyle='#cc4400';rctx.textAlign='center';rctx.textBaseline='middle';
+      rctx.fillText(label,px2,py2);
+    } else {
+      const pad=p.r*1.6;
+      rctx.beginPath();rctx.arc(p.cx,p.cy,pad,0,Math.PI*2);rctx.fillStyle=col+'33';rctx.fill();
+      rctx.beginPath();rctx.arc(p.cx,p.cy,pad,0,Math.PI*2);rctx.strokeStyle=col;rctx.lineWidth=lw+1;rctx.stroke();
+      const fs=Math.max(9,Math.min(16,pad*.9));
+      rctx.font=`bold ${fs}px Space Mono,monospace`;rctx.fillStyle='#fff';rctx.textAlign='center';rctx.textBaseline='middle';
+      rctx.fillText(i+1,p.cx,p.cy);
+    }
+  });
+
+  updateTable();
+  // Re-apply distance circles if scan was run
+  if(typeof distItems!=='undefined'&&distItems.length) drawDistCircles();
+}
+
+function updateTable(){
+  const counts={};TYPE_ORDER.forEach(t=>counts[t]=0);
+  poles.forEach(p=>{ if(counts[p.type]!==undefined)counts[p.type]++; });
+  const rows=document.getElementById('ct-rows');rows.innerHTML='';
+  TYPE_ORDER.forEach(t=>{
+    if(counts[t]===0)return;
+    const row=document.createElement('div');row.className='ct-row';
+    row.innerHTML=`<div class="ct-dot" style="background:${TYPES[t].color}"></div><div class="ct-name">${TYPES[t].label}</div><div class="ct-num">${counts[t]}</div>`;
+    rows.appendChild(row);
+  });
+  document.getElementById('ct-total-num').textContent=poles.length;
+  document.getElementById('s-msg')&&(document.getElementById('s-msg').textContent=`✓ ${poles.length} poles`);
+
+}
+
+/* ══════════════════════════════════════
+   FIX MODE — left click remove, right click insert
+══════════════════════════════════════ */
+function setFixMode(mode){
+  // kept for compatibility (called on reset/clear) but UI is now always-on after detection
+  fixMode=mode;
+  resLbl.textContent='Left-click a pole to remove · Right-click to insert';
+}
+fbRm.addEventListener('click',()=>{});  // kept so DOM refs don't error
+fbAdd.addEventListener('click',()=>{});
+fbDone.addEventListener('click',()=>{});
+
+// Store wireMask/W/H for re-use when manually inserting poles
+let _wireMask=null,_W=0,_H=0;
+let _pendingCX=0,_pendingCY=0;
+
+// Build context menu items dynamically from TYPES
+const ctxMenu=document.getElementById('ctx-menu');
+TYPE_ORDER.forEach(typeKey=>{
+  const t=TYPES[typeKey];
+  const item=document.createElement('div');
+  item.className='ctx-item';
+  item.innerHTML=`<div class="ctx-dot" style="background:${t.color}"></div><span style="font-weight:600;color:${t.color}">${t.label}</span>`;
+  ctxMenu.appendChild(item);
+  item.addEventListener('click',e2=>{
+    e2.stopPropagation();
+    ctxMenu.style.display='none';
+    const userR=Math.max(4,Math.round(avgR));
+    const pole=smartFind(_pendingCX,_pendingCY,userR);
+    pole.type=typeKey;
+    poles.push(pole);
+    if(_wireMask) segments=detectSegments(poles,_wireMask,_W,_H);
+    drawResult();
+  });
+});
+
+function canvasCoords(e){
+  const r=resCv.getBoundingClientRect();
+  // Account for scroll and CSS scaling
+  const scaleX=resCv.width/r.width;
+  const scaleY=resCv.height/r.height;
+  return{
+    cx:(e.clientX-r.left)*scaleX,
+    cy:(e.clientY-r.top)*scaleY
+  };
+}
+
+// Prevent default context menu on the canvas
+resCv.addEventListener('contextmenu',e=>{
+  e.preventDefault();
+  e.stopPropagation();
+  if(!flatCanvas||!poles.length)return;
+  const{cx,cy}=canvasCoords(e);
+  _pendingCX=cx; _pendingCY=cy;
+  ctxMenu.style.left=Math.min(e.clientX, window.innerWidth-210)+'px';
+  ctxMenu.style.top=Math.min(e.clientY, window.innerHeight-260)+'px';
+  ctxMenu.style.display='block';
+  // Prevent the immediately-following mouseup from closing it
+  setTimeout(()=>{
+    document.addEventListener('click',closeCtx,{once:true,capture:true});
+  },10);
+});
+
+function closeCtx(e){
+  if(!ctxMenu.contains(e.target)) ctxMenu.style.display='none';
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')ctxMenu.style.display='none';});
+
+// LEFT CLICK → remove the pole whose circle was clicked
+resCv.addEventListener('click',e=>{
+  if(!poles.length)return;
+  if(ctxMenu.style.display==='block'){ctxMenu.style.display='none';return;}
+  const{cx,cy}=canvasCoords(e);
+  let best=-1,bestD=Infinity;
+  poles.forEach((p,i)=>{
+    const d=Math.sqrt((p.cx-cx)**2+(p.cy-cy)**2);
+    const hitR=Math.max(p.r*1.6, 10)+6; // hit area matches drawn circle + tolerance
+    if(d<=hitR&&d<bestD){bestD=d;best=i;}
+  });
+  if(best<0)return;
+  // Flash red to confirm which pole is removed
+  const p=poles[best];
+  rctx.save();
+  rctx.beginPath();rctx.arc(p.cx,p.cy,p.r*2,0,Math.PI*2);
+  rctx.fillStyle='rgba(239,68,68,0.5)';rctx.fill();
+  rctx.strokeStyle='#ef4444';rctx.lineWidth=3;rctx.stroke();
+  rctx.restore();
+  setTimeout(()=>{
+    poles.splice(best,1);
+    if(_wireMask) segments=detectSegments(poles,_wireMask,_W,_H);
+    drawResult();
+  },200);
+});
+
+function smartFind(cx,cy,radius){
+  if(!flatCanvas)return{cx,cy,r:radius,type:selectedAddType};
+  const W=flatCanvas.width,H=flatCanvas.height;
+  const raw=flatCanvas.getContext('2d').getImageData(0,0,W,H).data;
+  const sr=Math.round(radius*2.5);
+  const x0=Math.max(0,Math.round(cx)-sr),y0=Math.max(0,Math.round(cy)-sr);
+  const x1=Math.min(W-1,Math.round(cx)+sr),y1=Math.min(H-1,Math.round(cy)+sr);
+  let sumX=0,sumY=0,cnt=0,mnX=W,mxX=0,mnY=H,mxY=0;
+  for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++){
+    const i=(y*W+x)*4,rv=raw[i],gv=raw[i+1],bv=raw[i+2];
+    if(!(gv>80&&gv>rv*1.2&&gv>bv*1.2)&&0.299*rv+0.587*gv+0.114*bv<60){
+      sumX+=x;sumY+=y;cnt++;if(x<mnX)mnX=x;if(x>mxX)mxX=x;if(y<mnY)mnY=y;if(y>mxY)mxY=y;
+    }
+  }
+  if(cnt>10){const r=Math.max(radius,Math.max(mxX-mnX,mxY-mnY)/2);return{cx:sumX/cnt,cy:sumY/cnt,r:Math.min(r,radius*2)};}
+  return{cx,cy,r:radius};
+}
+
+/* ── DISTANCE OCR ── */
+// Stores detected distance items for redrawing
+
+function drawDistCircles(){
+  if(!distItems.length)return;
+  const W=resCv.width,H=resCv.height;
+  distItems.forEach(item=>{
+    const px=item.x*W, py=item.y*H;
+    const r=Math.max(18, W*0.022);
+    // Bright orange circle
+    rctx.beginPath();rctx.arc(px,py,r,0,Math.PI*2);
+    rctx.strokeStyle='#ff6600';rctx.lineWidth=Math.max(2,W/400);rctx.stroke();
+    // Small dot at centre
+    rctx.beginPath();rctx.arc(px,py,3,0,Math.PI*2);
+    rctx.fillStyle='#ff6600';rctx.fill();
+  });
+}
+
+document.getElementById('dist-btn').addEventListener('click', async ()=>{
+  if(!flatCanvas) return;
+  const btn=document.getElementById('dist-btn');
+  const status=document.getElementById('dist-status');
+  btn.disabled=true;
+  distItems=[];
+  status.textContent='Converting image…';
+
+  const b64=flatCanvas.toDataURL('image/jpeg',0.92).split(',')[1];
+
+  status.textContent='Sending to AI — locating metre labels…';
+  try{
+    const apiKey=document.getElementById('api-key-input').value.trim();
+    if(!apiKey){status.textContent='Please enter your Anthropic API key above.';btn.disabled=false;return;}
+
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'x-api-key':apiKey,
+        'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true'
+      },
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:2000,
+        messages:[{
+          role:'user',
+          content:[
+            {type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}},
+            {type:'text',text:`This is an electrical network map. Find every distance label — they look like "45m", "32m", "10m", "37m" (a number then the letter m).
+
+For EACH one, give its numeric value AND its position as a fraction of the image width/height (x from left 0→1, y from top 0→1).
+
+Respond ONLY with a valid JSON object, no markdown, no explanation:
+{"items":[{"v":45,"x":0.23,"y":0.41},{"v":32,"x":0.67,"y":0.18},...]}
+
+Include every occurrence — if 45m appears 6 times list it 6 times with different positions.`}
+          ]
+        }]
+      })
+    });
+    const data=await resp.json();
+    if(data.error){status.textContent='API error: '+data.error.message;btn.disabled=false;return;}
+    const text=data.content.map(c=>c.text||'').join('');
+    let parsed;
+    try{
+      const clean=text.replace(/```json|```/g,'').trim();
+      parsed=JSON.parse(clean);
+    }catch(e){status.textContent='Could not parse response. Try again.';console.error(text);btn.disabled=false;return;}
+
+    distItems=(parsed.items||[]).filter(it=>typeof it.v==='number'&&it.v>0&&typeof it.x==='number'&&typeof it.y==='number');
+    if(!distItems.length){status.textContent='No metre values found in image.';btn.disabled=false;return;}
+
+    const vals=distItems.map(it=>it.v);
+    const total=vals.reduce((a,b)=>a+b,0);
+
+    // Redraw canvas with circles on top
+    drawResult();
+    drawDistCircles();
+
+    // Render chips
+    const numDiv=document.getElementById('dist-numbers');
+    numDiv.innerHTML='';
+    const freq=new Map();
+    vals.forEach(v=>freq.set(v,(freq.get(v)||0)+1));
+    const sorted=[...new Set(vals)].sort((a,b)=>b-a);
+    sorted.forEach(v=>{
+      const chip=document.createElement('div');
+      chip.className='dist-chip'+(freq.get(v)>1?' hi':'');
+      chip.textContent=freq.get(v)>1?`${v}m ×${freq.get(v)}`:`${v}m`;
+      numDiv.appendChild(chip);
+    });
+    document.getElementById('dist-total').textContent=total;
+    document.getElementById('dist-results').style.display='flex';
+    status.textContent=`Found ${vals.length} labels circled in orange — verify on map`;
+  }catch(err){
+    status.textContent='Network error: '+err.message;
+  }
+  btn.disabled=false;
+});
+
+/* ── SAVE ── */
+saveBtn.addEventListener('click',()=>{const a=document.createElement('a');a.download='poles_classified.png';a.href=resCv.toDataURL('image/png');a.click();});
+document.addEventListener('mouseleave',hideEraser);
+
+/* ── KEYBOARD SHORTCUTS ── */
+document.addEventListener('keydown',e=>{
+  // Ctrl+C: toggle crop (skip when typing in an input)
+  if(e.ctrlKey&&e.key==='c'&&document.activeElement.tagName!=='INPUT'&&document.activeElement.tagName!=='TEXTAREA'){
+    if(!btnCrop.disabled){e.preventDefault();setTool(tool==='crop'?null:'crop');}
+  }
+});
+</script>
+
+</body>
+</html>
